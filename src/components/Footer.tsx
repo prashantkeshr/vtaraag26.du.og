@@ -19,6 +19,7 @@ export function Footer() {
           <Link to="/terms">Terms</Link>
           <Link to="/about">About</Link>
           <Link to="/contact">Contact</Link>
+          <a href="https://senses.dhurta.org" rel="noopener" title="Free photos, videos, music and 3D models">Senses</a>
         </nav>
         <p className="footer__copy mono">© {new Date().getFullYear()} VOLTARA · ENTER THE GAME.</p>
       </div>
