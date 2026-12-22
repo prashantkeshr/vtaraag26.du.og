@@ -69,8 +69,8 @@ export const categories: Category[] = [
     name: 'Board & Card',
     description: 'Timeless board, card and grid classics.',
     intro:
-      'Chess, solitaire, checkers, reversi, four in a row and minesweeper in one place. Take on a computer opponent at three levels, or share the screen with a friend.',
-    subcategories: ['Chess', 'Checkers', 'Solitaire', 'Minesweeper', 'Connect Four', 'Two player'],
+      'Ludo, chess, solitaire, checkers, reversi, four in a row and minesweeper in one place. Take on a computer opponent, or share the screen with a friend.',
+    subcategories: ['Ludo', 'Chess', 'Checkers', 'Solitaire', 'Minesweeper', 'Connect Four', 'Two player'],
     hue: 30,
   },
   {
@@ -87,7 +87,7 @@ export const categories: Category[] = [
     name: '2 Player',
     description: 'Two players, one screen. No sign-up needed.',
     intro:
-      'Two-player games for one screen. Pass the phone or share a keyboard for chess, checkers, reversi, four in a row or tic tac toe. If nobody is around, each game has a computer opponent too.',
+      'Two-player games for one screen. Pass the phone or share a keyboard for chess, checkers, reversi, four in a row or tic tac toe, or play ludo with up to four people. If nobody is around, each game has a computer opponent too.',
     subcategories: [],
     hue: 320,
   },

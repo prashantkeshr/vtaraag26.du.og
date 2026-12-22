@@ -80,6 +80,8 @@ export interface Game {
   aspectRatio: number | null;
   duration: PlayDuration;
   multiplayer: boolean;
+  /** Overrides the default player count text, e.g. "1–4 on one screen". */
+  players?: string;
   featured: boolean;
   /** Curated editorial rank (lower = higher priority). Not a popularity claim. */
   curatedRank: number;

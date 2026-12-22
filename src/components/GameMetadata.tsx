@@ -123,7 +123,7 @@ export function GameMetadata({ game }: { game: Game }) {
         <div>
           <dt>Players</dt>
           <dd>
-            <Gamepad2 size={14} aria-hidden="true" /> {game.multiplayer ? '1–2 on one screen' : 'Single player'}
+            <Gamepad2 size={14} aria-hidden="true" /> {game.players ?? (game.multiplayer ? '1–2 on one screen' : 'Single player')}
           </dd>
         </div>
         <div>

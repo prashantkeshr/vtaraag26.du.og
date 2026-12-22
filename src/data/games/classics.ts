@@ -6,6 +6,14 @@ const TWO_PLAYER_CONTROLS: Game['controls'] = ['mouse', 'touch', 'keyboard'];
 
 export const classicGames: Game[] = [
   original({
+    slug: 'ludo', title: 'Ludo', tagline: 'Roll, race and capture. Up to 4 players or the computer.',
+    description: 'Classic ludo on a richly drawn wooden board, with a rolling 3D dice and tokens that hop square by square. Play against one or three computer opponents, or pass the device between two, three or four people. Your game is saved, so you can leave and carry on later.',
+    category: 'board', subcategory: 'Ludo', tags: ['ludo', 'dice', 'pachisi', '2 player', '4 player', 'family', 'classic', 'computer'],
+    difficulty: 'easy', controls: ['mouse', 'touch', 'keyboard'], keyBindings: [{ keys: 'Space', action: 'Roll the dice' }, { keys: '1 – 4', action: 'Move a token' }],
+    instructions: ['Tap the dice to roll. A six brings a token out of the yard.', 'Tap a glowing token to move it.', 'Land on a rival token to send it back, except on starred squares.', 'Reach the centre by exact count. The first player with all four tokens home wins.'],
+    duration: 'long', multiplayer: true, players: '1–4 on one screen', featured: true, curatedRank: 0, releaseDate: '2026-12-23', art: { pattern: 'target', hue: 20 },
+  }),
+  original({
     slug: 'chess', title: 'Chess', tagline: 'Play the computer at three levels, or a friend on one screen.',
     description: 'A full game of chess in your browser, with castling, en passant, promotion and every draw rule. Pick an easy, medium or hard computer opponent, or pass the device to a friend. Legal moves are highlighted and undo is always available.',
     category: 'board', subcategory: 'Chess', tags: ['chess', '2 player', 'strategy', 'classic', 'computer', 'brain'],

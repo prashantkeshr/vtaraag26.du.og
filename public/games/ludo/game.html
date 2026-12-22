@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="en" data-voltara-game data-vt-theme="walnut">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Ludo — VOLTARA</title>
+<link rel="canonical" href="https://voltara.dhurta.com/games/ludo/" />
+<script src="../_shared/themes.js"></script>
+<link rel="stylesheet" href="../_shared/vt.css" />
+<style>
+  .p0 { --c: #e5383b; --cl: #ff7b74; --cd: #9d1420; } .p1 { --c: #1fa055; --cl: #5fd48c; --cd: #0b5c2f; }
+  .p2 { --c: #f2b10c; --cl: #ffd95e; --cd: #a56c00; } .p3 { --c: #2476e0; --cl: #6eb0ff; --cd: #0d418c; }
+  .vt-stage { background: radial-gradient(90% 80% at 50% 40%, color-mix(in srgb, var(--raise2) 70%, transparent), transparent 75%); }
+  .play { display: flex; align-items: center; justify-content: center; gap: clamp(14px, 2.4vw, 34px); }
+  .frame { position: relative; width: var(--size); height: var(--size); flex-shrink: 0; padding: calc(var(--size) * .026); border-radius: calc(var(--size) * .045); background: linear-gradient(145deg, #a8703c, #6d3f1c 45%, #8b5529 70%, #54300f); box-shadow: 0 calc(var(--size) * .04) calc(var(--size) * .09) rgba(0, 0, 0, .5), inset 0 1px 2px rgba(255, 226, 178, .7), inset 0 -3px 6px rgba(0, 0, 0, .5); }
+  .frame::after { content: ''; position: absolute; inset: calc(var(--size) * .017); border-radius: calc(var(--size) * .03); border: calc(var(--size) * .004) solid #e9c37a; pointer-events: none; }
+  #svg { display: block; width: 100%; height: 100%; border-radius: calc(var(--size) * .02); overflow: hidden; touch-action: manipulation; user-select: none; }
+  .tok { transition: transform var(--ms, 140ms) cubic-bezier(.4, 0, .3, 1); outline: none; }
+  .tok .sc { transition: transform .15s; }
+  .tok.hop .up { animation: hop var(--ms, 140ms) ease-in-out; }
+  @keyframes hop { 45% { transform: translateY(-15px); } }
+  .tok .halo { opacity: 0; }
+  .tok.can { cursor: pointer; }
+  .tok.can .halo { opacity: 1; animation: halo 1s ease-in-out infinite; }
+  .tok.can .up { animation: bob 1s ease-in-out infinite; }
+  .tok:focus-visible .halo { stroke: #fff; stroke-width: 5; }
+  @keyframes halo { 50% { transform: scale(1.22); opacity: .55; } }
+  @keyframes bob { 50% { transform: translateY(-5px); } }
+  .yard { opacity: .0; } .yard.on { opacity: 1; animation: glow 1.5s ease-in-out infinite; }
+  @keyframes glow { 50% { opacity: .35; } }
+
+  .panel { display: grid; gap: 12px; width: 232px; flex-shrink: 0; }
+  .who { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: 1px solid var(--line2); border-radius: 12px; background: var(--panel); transition: border-color .2s, box-shadow .2s, transform .2s; }
+  .who.on { border-color: var(--c); box-shadow: 0 0 0 1px var(--c), 0 6px 20px color-mix(in srgb, var(--c) 35%, transparent); transform: translateX(-5px); }
+  .who i { width: 30px; height: 30px; flex-shrink: 0; border-radius: 50%; background: radial-gradient(circle at 34% 28%, #fff 0 7%, var(--cl) 22%, var(--c) 58%, var(--cd)); box-shadow: 0 2px 5px rgba(0, 0, 0, .4); }
+  .who b { display: block; font: 600 14px/1.2 var(--font); } .who div { flex: 1; min-width: 0; }
+  .who .pips { display: flex; gap: 4px; margin-top: 5px; } .who .pips u { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--c); } .who .pips u.f { background: var(--c); }
+  .who em { font: 700 13px var(--mono); color: var(--lime); font-style: normal; }
+  .roller { display: grid; justify-items: center; gap: 12px; padding: 18px 10px 14px; border: 1px solid var(--line2); border-radius: 16px; background: linear-gradient(180deg, var(--raise), var(--panel)); }
+  #dice { width: 84px; height: 84px; padding: 0; border: 0; background: none; perspective: 420px; border-radius: 18px; }
+  #dice:disabled { cursor: default; } #dice:not(:disabled) .cube { animation: nudge 1.4s ease-in-out infinite; }
+  @keyframes nudge { 0%, 70%, 100% { translate: 0 0; } 80% { translate: 0 -7px; } 90% { translate: 0 2px; } }
+  .cube { position: relative; display: block; width: 62px; height: 62px; margin: 11px; transform-style: preserve-3d; transition: transform .75s cubic-bezier(.2, .75, .25, 1.05); }
+  .cube span { position: absolute; inset: 0; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); padding: 9px; border-radius: 13px; background: linear-gradient(145deg, #fff, #e9e3d8); box-shadow: inset 0 0 9px rgba(120, 95, 60, .35); backface-visibility: hidden; }
+  .cube s { width: 11px; height: 11px; place-self: center; border-radius: 50%; background: radial-gradient(circle at 35% 30%, var(--cl), var(--c) 55%, var(--cd)); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .45); }
+  #msg { min-height: 38px; font-size: 14px; line-height: 1.35; text-align: center; color: var(--text); }
+  .conf { position: absolute; top: -20px; width: 9px; height: 15px; z-index: 12; pointer-events: none; animation: conf linear forwards; }
+  @keyframes conf { to { transform: translateY(110vh) rotate(900deg); } }
+  @media (max-aspect-ratio: 1/1) {
+    .play { flex-direction: column; gap: 14px; }
+    .panel { width: var(--size); gap: 10px; } .cards { grid-template-columns: repeat(var(--np), minmax(0, 1fr)) !important; gap: 6px !important; }
+    .who { padding: 7px; gap: 7px; } .who i { width: 20px; height: 20px; } .who.on { transform: translateY(-3px); } .who b { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .who .pips { gap: 3px; } .who .pips u { width: 7px; height: 7px; } .who em { display: none; }
+    .roller { grid-template-columns: auto 1fr; align-items: center; padding: 6px 14px; } #msg { text-align: left; min-height: 0; }
+  }
+  .cards { display: grid; gap: 8px; }
+</style>
+</head>
+<body>
+<div class="vt-app">
+  <div class="vt-hud">
+    <div class="vt-stat accent"><b>Turn</b><span id="turn">Red</span></div>
+    <div class="vt-stat"><b>Round</b><span id="round">1</span></div>
+    <div class="vt-stat"><b>Wins</b><span id="wins">0</span></div>
+    <div class="vt-spacer"></div>
+    <button class="vt-btn vt-btn--sm" id="new">New</button>
+  </div>
+  <div class="vt-stage" id="stage">
+    <div class="vt-center"><div class="play" id="play">
+      <div class="frame"><svg id="svg" viewBox="0 0 600 600" role="group" aria-label="Ludo board"></svg></div>
+      <div class="panel">
+        <div class="cards" id="cards"></div>
+        <div class="roller" id="roller"><button id="dice" aria-label="Roll the dice"><span class="cube" id="cube"></span></button><div id="msg" role="status"></div></div>
+      </div>
+    </div></div>
+    <div class="vt-overlay" id="ov" hidden></div>
+  </div>
+</div>
+<script src="rules.js"></script>
+<script src="../_shared/vt.js"></script>
+<script>
+(function () {
+  var $ = VT.$, L = Ludo, ov = $('#ov'), svg = $('#svg'), U = 40, NS = 'http://www.w3.org/2000/svg';
+  var NAME = ['Red', 'Green', 'Yellow', 'Blue'];
+  var HEX = [['#ff7b74', '#e5383b', '#9d1420'], ['#5fd48c', '#1fa055', '#0b5c2f'], ['#ffd95e', '#f2b10c', '#a56c00'], ['#6eb0ff', '#2476e0', '#0d418c']];
+  var YARD = [[0, 0], [9, 0], [9, 9], [0, 9]], SAVE = 'voltara:save:ludo';
+  // s: { tk: tokens per player or null, ai: [bool], turn, roll, phase: 'roll' | 'pick' | 'busy' | 'over', sixes, rank, round }
+  var s = null, game = 0, el = [], spin = [0, 0];
+
+  /* ── Board ─────────────────────────────────────────────── */
+  function star(cx, cy, r, fill, stroke) { var p = []; for (var i = 0; i < 10; i++) { var a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * 0.44 : r; p.push((cx + Math.cos(a) * q).toFixed(1) + ',' + (cy + Math.sin(a) * q).toFixed(1)); } return '<polygon points="' + p.join(' ') + '" fill="' + fill + '" stroke="' + stroke + '" stroke-width="1.5" stroke-linejoin="round"/>'; }
+  function drawBoard() {
+    var h = '<defs>';
+    HEX.forEach(function (c, p) {
+      h += '<linearGradient id="y' + p + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="' + c[0] + '"/><stop offset=".45" stop-color="' + c[1] + '"/><stop offset="1" stop-color="' + c[2] + '"/></linearGradient>';
+      h += '<radialGradient id="b' + p + '" cx=".34" cy=".26" r=".85"><stop offset="0" stop-color="#fff"/><stop offset=".2" stop-color="' + c[0] + '"/><stop offset=".6" stop-color="' + c[1] + '"/><stop offset="1" stop-color="' + c[2] + '"/></radialGradient>';
+      h += '<linearGradient id="k' + p + '" x1="0" x2="1"><stop offset="0" stop-color="' + c[1] + '"/><stop offset=".32" stop-color="' + c[0] + '"/><stop offset="1" stop-color="' + c[2] + '"/></linearGradient>';
+    });
+    h += '<linearGradient id="iv" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fffdf7"/><stop offset="1" stop-color="#f1e7d3"/></linearGradient><radialGradient id="pit" cx=".5" cy=".4" r=".6"><stop offset="0" stop-color="#0003"/><stop offset="1" stop-color="#0000"/></radialGradient><filter id="sh" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="3" stdDeviation="4" flood-opacity=".35"/></filter></defs>';
+    h += '<rect width="600" height="600" fill="url(#iv)"/>';
+    var start = {}; [0, 13, 26, 39].forEach(function (i, p) { start[i] = p; });
+    L.TRACK.forEach(function (c, i) {
+      var p = start[i], x = c[0] * U, y = c[1] * U;
+      h += '<rect x="' + (x + 1.5) + '" y="' + (y + 1.5) + '" width="37" height="37" rx="6" fill="' + (p !== undefined ? 'url(#y' + p + ')' : '#fff') + '" stroke="#d6c6a6" stroke-width="1.2"/>';
+      if (L.SAFE[i]) h += star(x + 20, y + 20.5, 12.5, p !== undefined ? '#ffffffd9' : '#efe3c8', p !== undefined ? HEX[p][2] : '#b89b63');
+    });
+    L.LANE.forEach(function (l, p) { for (var k = 0; k < 5; k++) h += '<rect x="' + ((l[0] + l[2] * k) * U + 1.5) + '" y="' + ((l[1] + l[3] * k) * U + 1.5) + '" width="37" height="37" rx="6" fill="url(#y' + p + ')" stroke="' + HEX[p][2] + '" stroke-opacity=".5"/>'; });
+    // Arrows show where each colour leaves the shared track.
+    [[0, 7, 0], [7, 0, 90], [14, 7, 180], [7, 14, 270]].forEach(function (a, p) { h += '<path d="M-9 -4H1V-10L11 0L1 10V4H-9Z" fill="' + HEX[p][1] + '" transform="translate(' + (a[0] * U + 20) + ' ' + (a[1] * U + 20) + ') rotate(' + a[2] + ')"/>'; });
+    YARD.forEach(function (y, p) {
+      var x = y[0] * U, z = y[1] * U;
+      h += '<rect x="' + (x + 5) + '" y="' + (z + 5) + '" width="230" height="230" rx="26" fill="url(#y' + p + ')" filter="url(#sh)"/><rect x="' + (x + 9) + '" y="' + (z + 9) + '" width="222" height="222" rx="23" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="2"/>';
+      h += '<rect class="yard" data-y="' + p + '" x="' + (x + 7) + '" y="' + (z + 7) + '" width="226" height="226" rx="25" fill="none" stroke="#fff" stroke-width="7"/>';
+      h += '<rect x="' + (x + 38) + '" y="' + (z + 38) + '" width="164" height="164" rx="34" fill="url(#iv)" stroke="' + HEX[p][2] + '" stroke-opacity=".45" stroke-width="2"/>';
+      for (var i = 0; i < 4; i++) { var q = yard(p, i); h += '<circle cx="' + q[0] + '" cy="' + q[1] + '" r="25" fill="' + HEX[p][1] + '" fill-opacity=".2" stroke="' + HEX[p][1] + '" stroke-width="3"/><circle cx="' + q[0] + '" cy="' + q[1] + '" r="22" fill="url(#pit)"/>'; }
+    });
+    [['240,240 240,360 300,300', 0], ['240,240 360,240 300,300', 1], ['360,240 360,360 300,300', 2], ['240,360 360,360 300,300', 3]].forEach(function (t) { h += '<polygon points="' + t[0] + '" fill="url(#y' + t[1] + ')" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/>'; });
+    h += '<circle cx="300" cy="300" r="21" fill="#fffaf0" stroke="#e0b65c" stroke-width="3"/>' + star(300, 300.5, 13, '#e9b949', '#a87a1c') + '<g id="toks"></g>';
+    svg.innerHTML = h;
+  }
+  function yard(p, i) { return [YARD[p][0] * U + (i % 2 ? 156 : 84), YARD[p][1] * U + (i > 1 ? 156 : 84)]; }
+
+  function makeTokens() {
+    $('#toks').innerHTML = ''; el = [];
+    s.tk.forEach(function (ts, p) {
+      el.push(ts && ts.map(function (_, i) {
+        var g = document.createElementNS(NS, 'g');
+        g.setAttribute('class', 'tok');
+        g.innerHTML = '<g class="sc"><circle class="halo" r="21" fill="#fff" fill-opacity=".55" stroke="' + HEX[p][2] + '" stroke-width="2.5"/><ellipse cy="10" rx="14" ry="6.5" fill="#000" fill-opacity=".3"/><g class="up"><ellipse cy="8" rx="13.5" ry="6.5" fill="' + HEX[p][2] + '"/><ellipse cy="5.6" rx="13.5" ry="6.5" fill="url(#k' + p + ')" stroke="#fff" stroke-width="1.3"/><path d="M-9.5 4.5C-6 1 -5 -6 -4.4 -12H4.4C5 -6 6 1 9.5 4.5C6 8 -6 8 -9.5 4.5Z" fill="url(#k' + p + ')"/><ellipse cy="-10" rx="6.6" ry="2.6" fill="' + HEX[p][2] + '"/><circle cy="-17.5" r="9.6" fill="url(#b' + p + ')" stroke="#fff" stroke-width="1.3"/></g></g>';
+        g.addEventListener('click', function () { pick(p, i); });
+        g.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); pick(p, i); } });
+        $('#toks').appendChild(g);
+        return g;
+      }));
+    });
+  }
+
+  /** Positions every token, fanning out those that share a square. */
+  function place() {
+    var at = {}, order = [];
+    s.tk.forEach(function (ts, p) {
+      if (!ts) return;
+      ts.forEach(function (t, i) {
+        var xy, key;
+        if (t < 0) { xy = yard(p, i); xy = [xy[0], xy[1] + 6]; key = 'y' + p + i; }
+        else if (t === L.HOME) { xy = [[266, 306], [300, 270], [334, 306], [300, 345]][p].slice(); key = 'h' + p; }
+        else { var c = L.cell(p, t); xy = [c[0] * U + 20, c[1] * U + 25]; key = c.join(); }
+        (at[key] = at[key] || []).push({ p: p, i: i, x: xy[0], y: xy[1], home: t === L.HOME });
+      });
+    });
+    Object.keys(at).forEach(function (k) {
+      var g = at[k], n = g.length;
+      g.forEach(function (t, j) {
+        var sc = t.home ? 0.55 : n > 1 ? (n > 4 ? 0.5 : 0.66) : 1, cols = n > 4 ? 3 : 2, rows = Math.ceil(n / cols), step = t.home ? 13 : n > 4 ? 11 : 17;
+        if (n > 1) { var row = Math.floor(j / cols), inRow = Math.min(cols, n - row * cols); t.x += (j % cols - (inRow - 1) / 2) * step; t.y += (row - (rows - 1) / 2) * step * 0.95; }
+        var e = el[t.p][t.i];
+        e.style.transform = 'translate(' + t.x + 'px,' + t.y + 'px)';
+        e.firstChild.style.transform = 'scale(' + sc + ')';
+        order.push([t.y, e]);
+      });
+    });
+    // Lower tokens overlap higher ones. Only touch the DOM when the order changes, or focus is lost.
+    order.sort(function (a, b) { return a[0] - b[0]; });
+    var box = $('#toks');
+    order.forEach(function (o, i) { if (box.children[i] !== o[1]) box.insertBefore(o[1], box.children[i] || null); });
+  }
+
+  /* ── Dice ──────────────────────────────────────────────── */
+  var PIPS = { 1: [5], 2: [1, 9], 3: [1, 5, 9], 4: [1, 3, 7, 9], 5: [1, 3, 5, 7, 9], 6: [1, 3, 4, 6, 7, 9] };
+  var FACE = { 1: '', 2: 'rotateY(90deg)', 3: 'rotateX(90deg)', 4: 'rotateX(-90deg)', 5: 'rotateY(-90deg)', 6: 'rotateY(180deg)' };
+  var SHOW = { 1: [0, 0], 2: [0, -90], 3: [-90, 0], 4: [90, 0], 5: [0, 90], 6: [0, 180] };
+  Object.keys(FACE).forEach(function (n) { var f = document.createElement('span'); f.style.transform = FACE[n] + ' translateZ(31px)'; f.innerHTML = PIPS[n].map(function (k) { return '<s style="grid-area:' + (Math.ceil(k / 3)) + '/' + ((k - 1) % 3 + 1) + '"></s>'; }).join(''); $('#cube').appendChild(f); });
+  function face(n, tumble) {
+    var t = SHOW[n];
+    if (tumble) { spin[0] += 2; spin[1] += 2; }
+    $('#cube').style.transform = 'rotateX(-14deg) rotateY(18deg) rotateX(' + (t[0] + 360 * spin[0]) + 'deg) rotateY(' + (t[1] + 360 * spin[1]) + 'deg)';
+  }
+
+  /* ── Turn flow ─────────────────────────────────────────── */
+  function wait(ms) { var my = game; return new Promise(function (ok) { setTimeout(function () { if (my === game) ok(); }, VT.reducedMotion ? Math.min(ms, 220) : ms); }); }
+  function say(t) { $('#msg').textContent = t; }
+  function who(p) { return s.names[p]; }
+  function you(p, verbYou, verb) { return who(p) + ' ' + (who(p) === 'You' ? verbYou : verb); }
+
+  function hud() {
+    $('#turn').textContent = NAME[s.turn]; $('#round').textContent = s.round; $('#wins').textContent = VT.getBest('wins') || 0;
+    var np = s.tk.filter(Boolean).length; $('#cards').style.setProperty('--np', np);
+    $('#cards').innerHTML = s.tk.map(function (ts, p) {
+      if (!ts) return '';
+      var f = ts.filter(function (t) { return t === L.HOME; }).length, r = s.rank.indexOf(p);
+      return '<div class="who p' + p + (p === s.turn && s.phase !== 'over' ? ' on' : '') + '"><i></i><div><b>' + who(p) + '</b><span class="pips" role="img" aria-label="' + f + ' of 4 home">' + [0, 1, 2, 3].map(function (k) { return '<u class="' + (k < f ? 'f' : '') + '"></u>'; }).join('') + '</span></div>' + (r >= 0 ? '<em>' + ['1st', '2nd', '3rd'][r] + '</em>' : '') + '</div>';
+    }).join('');
+    $('#roller').className = 'roller p' + s.turn;
+    svg.querySelectorAll('.yard').forEach(function (y) { y.classList.toggle('on', +y.dataset.y === s.turn && s.phase !== 'over'); });
+    $('#dice').disabled = !(s.phase === 'roll' && !s.ai[s.turn]);
+    var can = s.phase === 'pick' && !s.ai[s.turn] ? L.legal(s.tk, s.turn, s.roll) : [];
+    el.forEach(function (g, p) { g && g.forEach(function (e, i) {
+      var on = p === s.turn && can.indexOf(i) !== -1, t = s.tk[p][i];
+      e.classList.toggle('can', on);
+      e.setAttribute('role', on ? 'button' : 'img'); if (on) e.setAttribute('tabindex', '0'); else e.removeAttribute('tabindex');
+      e.setAttribute('aria-label', NAME[p] + ' token ' + (i + 1) + (t < 0 ? ', in the yard' : t === L.HOME ? ', home' : ', ' + (L.HOME - t) + ' steps from home'));
+    }); });
+  }
+  function save() {
+    try { if (s.phase === 'over') localStorage.removeItem(SAVE); else localStorage.setItem(SAVE, JSON.stringify(s)); } catch (e) {}
+  }
+
+  function begin() {
+    s.phase = 'roll'; hud(); save();
+    if (s.ai[s.turn]) { say(who(s.turn) + ' to roll'); wait(520).then(roll); }
+    else say(you(s.turn, 'are up. Tap the dice.', 'is up. Tap the dice.'));
+  }
+  function roll() {
+    if (s.phase !== 'roll') return;
+    s.phase = 'busy'; s.roll = VT.randInt(1, 6); hud(); say('Rolling…'); face(s.roll, true);
+    for (var k = 0; k < 4; k++) (function (k) { setTimeout(function () { VT.beep(180 + k * 35, 0.03, 'triangle', 0.05); }, k * 110); })(k);
+    wait(820).then(function () {
+      s.sixes = s.roll === 6 ? s.sixes + 1 : 0;
+      if (s.sixes === 3) { say('Three sixes in a row. The turn is lost.'); VT.beep(140, 0.2, 'sawtooth', 0.04); return wait(1300).then(next); }
+      var ms = L.legal(s.tk, s.turn, s.roll);
+      if (!ms.length) { say(you(s.turn, 'rolled ', 'rolled ') + s.roll + '. No move available.'); return wait(1050).then(s.roll === 6 ? begin : next); }
+      if (s.ai[s.turn]) { say(who(s.turn) + ' rolled ' + s.roll); return wait(380).then(function () { go(L.choose(s.tk, s.turn, s.roll)); }); }
+      // Nothing to decide when every option leads to the same square.
+      var same = ms.every(function (i) { return s.tk[s.turn][i] === s.tk[s.turn][ms[0]]; });
+      if (same) { say(you(s.turn, 'rolled ', 'rolled ') + s.roll); return wait(320).then(function () { go(ms[0]); }); }
+      s.phase = 'pick'; hud(); say(you(s.turn, 'rolled ', 'rolled ') + s.roll + '. Pick a token.');
+    });
+  }
+  function pick(p, i) { if (s.phase === 'pick' && p === s.turn && !s.ai[p] && ov.hidden && L.legal(s.tk, p, s.roll).indexOf(i) !== -1) go(i); }
+
+  function go(i) {
+    s.phase = 'busy'; hud();
+    var p = s.turn, real = s.tk.map(function (t) { return t && t.slice(); }), r = L.move(real, p, i, s.roll), e = el[p][i], ms = 150;
+    var at = r.from < 0 ? -1 : r.from;
+    function step() {
+      if (at === r.to) return land();
+      at++; s.tk[p][i] = at;
+      e.style.setProperty('--ms', ms + 'ms'); e.classList.remove('hop'); void e.getBoundingClientRect(); e.classList.add('hop');
+      place(); VT.beep(420 + at * 5, 0.035, 'triangle', 0.06);
+      wait(ms + 25).then(step);
+    }
+    function land() {
+      e.classList.remove('hop');
+      s.tk = real;
+      if (r.captured.length) {
+        r.captured.forEach(function (c) { el[c[0]][c[1]].style.setProperty('--ms', '520ms'); });
+        say(you(p, 'captured ', 'captured ') + (who(r.captured[0][0]) === 'You' ? 'your token' : who(r.captured[0][0])) + '! Roll again.'); VT.beep(150, 0.25, 'sawtooth', 0.05);
+      } else if (r.home) { say('Token home! Roll again.'); VT.beep(700, 0.1, 'triangle', 0.08); setTimeout(function () { VT.beep(940, 0.2, 'triangle', 0.08); }, 110); }
+      place(); hud();
+      wait(r.captured.length ? 900 : r.home ? 700 : 260).then(function () {
+        if (s.tk[p].every(function (t) { return t === L.HOME; })) {
+          s.rank.push(p);
+          var left = s.tk.map(function (t, q) { return t && s.rank.indexOf(q) < 0 ? q : -1; }).filter(function (q) { return q >= 0; });
+          if (left.length < 2 || !left.some(function (q) { return !s.ai[q]; })) return finish(left);
+          say(you(p, 'finish ', 'finishes ') + ['first', 'second', 'third'][s.rank.length - 1] + '!'); VT.beep(880, 0.3, 'triangle', 0.08);
+          return wait(1200).then(next);
+        }
+        if (r.again) begin(); else next();
+      });
+    }
+    step();
+  }
+  function next() {
+    s.sixes = 0;
+    var from = s.turn;
+    do { s.turn = (s.turn + 1) % 4; if (s.turn === s.first) s.round++; } while ((!s.tk[s.turn] || s.rank.indexOf(s.turn) >= 0) && s.turn !== from);
+    begin();
+  }
+
+  function finish(left) {
+    s.phase = 'over'; save();
+    // Anyone still playing is ranked by total progress.
+    left.sort(function (a, b) { return sum(b) - sum(a); });
+    var order = s.rank.concat(left), w = order[0], solo = s.ai.some(function (a, p) { return a && s.tk[p]; });
+    s.rank = order.slice(0, 3); hud();
+    if (solo && !s.ai[w]) VT.submit((VT.getBest('wins') || 0) + 1, { key: 'wins' });
+    if (!s.ai[w]) confetti();
+    VT.beep(660, 0.35, 'triangle', 0.08); say('');
+    VT.overlay(ov, { eyebrow: 'Game over', title: who(w) === 'You' ? 'You win!' : who(w) + ' wins', stats: order.map(function (p, k) { return [['1st', '2nd', '3rd', '4th'][k], who(p), k === 0]; }), button: 'Play again', onAction: function () { VT.hide(ov); start(s.ai.map(function (a, p) { return s.tk[p] ? (a ? 'ai' : 'human') : null; })); }, secondary: { label: 'Change players', onAction: menu } });
+  }
+  function sum(p) { return s.tk[p].reduce(function (a, b) { return a + b; }, 0); }
+  function confetti() { if (VT.reducedMotion) return; for (var i = 0; i < 60; i++) { var c = document.createElement('div'); c.className = 'conf'; c.style.cssText = 'left:' + Math.random() * 100 + '%;background:' + HEX[i % 4][1] + ';animation-duration:' + VT.rand(1.8, 3.6) + 's;animation-delay:' + VT.rand(0, 0.8) + 's'; $('#stage').appendChild(c); setTimeout(function (x) { x.remove(); }, 4600, c); } }
+
+  /** seats: per colour 'human' | 'ai' | null */
+  function start(seats) {
+    game++;
+    var humans = seats.filter(function (x) { return x === 'human'; }).length;
+    s = { tk: seats.map(function (x) { return x ? [-1, -1, -1, -1] : null; }), ai: seats.map(function (x) { return x === 'ai'; }), names: seats.map(function (x, p) { return x === 'human' && humans === 1 ? 'You' : NAME[p]; }), turn: 0, roll: 6, phase: 'roll', sixes: 0, rank: [], round: 1 };
+    while (!s.tk[s.turn]) s.turn++;
+    s.first = s.turn;
+    makeTokens(); place(); face(6); begin();
+  }
+  function load() {
+    try { var x = JSON.parse(localStorage.getItem(SAVE)); return x && Array.isArray(x.tk) && x.tk.length === 4 && x.names ? x : null; } catch (e) { return null; }
+  }
+  function resume(x) { game++; s = x; makeTokens(); place(); face(s.roll); begin(); }
+
+  function menu() {
+    game++; // stops any computer turn in progress; the saved game can be resumed
+    var x = load(), h = 'human', a = 'ai';
+    var o = [
+      { label: '1 vs 3 computers', onAction: function () { start([h, a, a, a]); } },
+      { label: '1 vs 1 computer', onAction: function () { start([h, null, a, null]); } },
+      { label: '2 players', onAction: function () { start([h, null, h, null]); } },
+      { label: '3 players', onAction: function () { start([h, h, h, null]); } },
+      { label: '4 players', onAction: function () { start([h, h, h, h]); } },
+    ];
+    if (x && !VT.preview) o.unshift({ label: 'Resume game', onAction: function () { resume(x); } });
+    VT.menu(ov, { eyebrow: 'Play free', title: 'Ludo', sub: 'Roll a six to leave the yard, race around the board and bring all four tokens home. Land on a rival to send it back.', options: o });
+  }
+  $('#dice').addEventListener('click', roll);
+  $('#new').addEventListener('click', menu);
+  window.addEventListener('keydown', function (e) {
+    if (e.repeat || !ov.hidden || s.ai[s.turn]) return;
+    if (e.code === 'Space' || (e.key === 'Enter' && e.target === document.body)) { e.preventDefault(); if (s.phase === 'roll') roll(); }
+    else if (+e.key >= 1 && +e.key <= 4) pick(s.turn, +e.key - 1);
+  });
+  // Space is handled above; stop the focused dice button from firing a second roll.
+  $('#dice').addEventListener('keyup', function (e) { if (e.code === 'Space') e.preventDefault(); });
+
+  function fit() {
+    var r = $('#stage').getBoundingClientRect(), tall = r.width <= r.height + 50 && window.innerWidth <= window.innerHeight;
+    $('#play').style.setProperty('--size', Math.floor(Math.max(200, Math.min(r.width - (tall ? 20 : 310), r.height - (tall ? 200 : 28), 860))) + 'px');
+  }
+  new ResizeObserver(fit).observe($('#stage')); fit();
+
+  drawBoard();
+  // Show an idle board behind the menu without overwriting a saved game.
+  s = { tk: [0, 1, 2, 3].map(function () { return [-1, -1, -1, -1]; }), ai: [true, true, true, true], names: NAME.slice(), turn: 0, roll: 6, phase: 'over', sixes: 0, rank: [], round: 1, first: 0 };
+  makeTokens(); place(); face(6); hud();
+  menu();
+  if (VT.preview) setTimeout(function () {
+    game++; s.ai = [false, true, true, true]; s.names[0] = 'You'; s.phase = 'pick'; s.roll = 5; s.round = 14;
+    s.tk = [[L.HOME, 30, 30, 8], [-1, 24, 52, 3], [-1, -1, 17, 40], [L.HOME, 44, -1, 12]]; place(); face(5); hud(); say('You rolled 5. Pick a token.');
+  }, 60);
+  VT.ready();
+})();
+</script>
+</body>
+</html>

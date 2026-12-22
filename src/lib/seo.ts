@@ -18,7 +18,7 @@ export interface PageMeta {
 }
 
 export const SITE_TITLE = 'VOLTARA: Free Online Games, No Download or Sign-up';
-export const SITE_DESCRIPTION = `Play ${playableGames.length} free browser games: chess, solitaire, sudoku, snake, 2048-style puzzles and more. No download, no account, works on phone and desktop.`;
+export const SITE_DESCRIPTION = `Play ${playableGames.length} free browser games: ludo, chess, solitaire, sudoku, snake, 2048-style puzzles and more. No download, no account, works on phone and desktop.`;
 
 export const staticMeta = {
   home: { title: SITE_TITLE, description: SITE_DESCRIPTION, path: '/' },

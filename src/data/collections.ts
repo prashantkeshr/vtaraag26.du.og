@@ -7,7 +7,7 @@ export const collections: Collection[] = [
     title: 'Classic Games',
     description: 'Timeless board, card and arcade games, rebuilt for the browser.',
     intro: 'The games everyone already knows how to play. Start a hand of solitaire, clear a minefield, or settle a game of checkers. Each one keeps the rules you remember and saves your best results on this device.',
-    slugs: ['chess', 'solitaire', 'snake', 'checkers', 'sweep-grid', 'tic-tac-toe', 'four-in-a-row', 'reversi', 'brick-breaker', 'block-drop', 'slide-puzzle', 'sudoku', 'word-guess'],
+    slugs: ['ludo', 'chess', 'solitaire', 'snake', 'checkers', 'sweep-grid', 'tic-tac-toe', 'four-in-a-row', 'reversi', 'brick-breaker', 'block-drop', 'slide-puzzle', 'sudoku', 'word-guess'],
   },
   {
     id: 'brain-games',

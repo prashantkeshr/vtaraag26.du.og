@@ -13,6 +13,12 @@ export interface GameContent {
 const c = (search: string, tips: string[], ...faq: [string, string][]): GameContent => ({ search, tips, faq: faq.map(([q, a]) => ({ q, a })) });
 
 export const gameContent: Record<string, GameContent> = {
+  ludo: c('Ludo Online: Play vs Computer or 2–4 Players',
+    ['Bring a second token out early so one capture doesn’t undo everything.', 'Rest tokens on starred squares, where they cannot be captured.', 'Before you move, count six squares back to see who could land on you.'],
+    ['Can I play ludo against the computer?', 'Yes. Choose one computer opponent or three. They capture, defend and head for safe squares.'],
+    ['How many people can play?', 'Two, three or four people can play by passing one device around. There is no online play against strangers.'],
+    ['When do I get another roll?', 'After rolling a six, capturing a token or bringing a token home. Three sixes in a row lose the turn.'],
+    ['Is the dice fair?', 'Yes. Every roll is random with equal chances for each number, for people and computers alike.']),
   chess: c('Play Chess Online vs Computer or a Friend',
     ['Develop knights and bishops before moving the same piece twice.', 'Castle early: it protects your king and brings a rook into play.', 'Before each move, check what your opponent’s last move now attacks.'],
     ['Can I play chess against the computer?', 'Yes. Choose Easy, Medium or Hard. You play white, and Hard looks several moves ahead before replying.'],
