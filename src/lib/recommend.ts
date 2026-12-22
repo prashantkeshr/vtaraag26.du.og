@@ -57,7 +57,7 @@ export function recommend(state: LocalState, limit = 8, exclude: string[] = []):
 /** Related games for a detail page: same category first, then shared tags. */
 export function relatedGames(game: Game, limit = 6): Game[] {
   return games
-    .filter((g) => g.slug !== game.slug)
+    .filter((g) => g.slug !== game.slug && isPlayable(g))
     .map((g) => {
       let s = g.category === game.category ? 10 : 0;
       s += g.tags.filter((t) => game.tags.includes(t)).length * 3;
@@ -65,7 +65,6 @@ export function relatedGames(game: Game, limit = 6): Game[] {
       if (isPlayable(g)) s += 6;
       return { g, s };
     })
-    .filter((x) => x.s > 6)
     .sort((a, b) => b.s - a.s || a.g.curatedRank - b.g.curatedRank)
     .slice(0, limit)
     .map((x) => x.g);

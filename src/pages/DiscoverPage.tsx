@@ -1,12 +1,9 @@
 import { GameBrowser } from '../components/GameBrowser';
 import { useDocumentMeta } from '../hooks/useDocumentMeta';
+import { staticMeta } from '../lib/seo';
 
 export default function DiscoverPage() {
-  useDocumentMeta({
-    title: 'Discover Games — VOLTARA',
-    description: 'Search and filter every VOLTARA game by genre, controls, difficulty and session length.',
-    path: '/discover',
-  });
+  useDocumentMeta(staticMeta.discover);
   return (
     <div className="page">
       <header className="page__head">

@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en" data-voltara-game data-vt-theme="ember">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Grid Defense — VOLTARA</title>
+<link rel="canonical" href="https://voltara.dhurta.com/games/grid-defense/" />
+<script src="../_shared/themes.js"></script>
+<link rel="stylesheet" href="../_shared/vt.css" />
+<style>
+  .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 74px; display: flex; gap: 8px; justify-content: center; align-items: center; padding: 8px; background: var(--panel); border-top: 1px solid var(--line); }
+  .bar button { height: 56px; min-width: 74px; padding: 4px 8px; border: 1px solid var(--line2); border-radius: 8px; background: var(--raise); font: 600 13px var(--font); line-height: 1.25; }
+  .bar button small { display: block; font: 500 11px var(--mono); color: var(--muted); }
+  .bar button[aria-pressed="true"] { border-color: var(--lime); box-shadow: 0 0 0 1px var(--lime); }
+  .bar button:disabled { opacity: .45; }
+  .bar .go { background: var(--lime); color: var(--ink); border-color: var(--lime); } .bar .go small { color: inherit; }
+  #c { height: calc(100% - 74px); }
+  @media (max-width: 460px) { .bar { gap: 5px; padding: 6px; } .bar button { min-width: 0; flex: 1; padding: 4px 2px; font-size: 12px; } }
+</style>
+</head>
+<body>
+<div class="vt-app">
+  <div class="vt-hud">
+    <div class="vt-stat accent"><b>Credits</b><span id="cash">0</span></div>
+    <div class="vt-stat"><b>Core</b><span id="hp">20</span></div>
+    <div class="vt-stat"><b>Wave</b><span id="wave">0</span></div>
+    <div class="vt-spacer"></div>
+    <div class="vt-stat"><b>Best wave</b><span id="best">–</span></div>
+  </div>
+  <div class="vt-stage"><canvas class="vt-canvas" id="c" aria-label="Grid Defense battlefield. Choose a tower, then click a free cell."></canvas><div class="bar" id="bar"></div><div class="vt-overlay" id="ov" hidden></div></div>
+</div>
+<script src="../_shared/vt.js"></script>
+<script>
+(function () {
+  var $ = VT.$, ov = $('#ov'), cv = $('#c'), loop = null, s = null, C = 14, R = 9, hover = null, sel = 0, pick = null;
+  var view = VT.canvas(cv, function () { draw(); }), ctx = view.ctx;
+  var T = [
+    { n: 'Bolt', cost: 50, r: 2.4, d: 9, cd: 0.45, c: '#c8ff2e', v: 13 },
+    { n: 'Blast', cost: 90, r: 2.1, d: 16, cd: 1.25, c: '#ffb547', v: 8, splash: 1.05 },
+    { n: 'Frost', cost: 70, r: 2, d: 4, cd: 0.7, c: '#3ee6ff', v: 11, slow: 0.5 },
+  ];
+  // Path corners as [col, row]; mirrored for tall screens.
+  var WIDE = [[-1, 1], [3, 1], [3, 6], [6, 6], [6, 2], [10, 2], [10, 7], [14, 7]], path, cells;
+  function setup() {
+    var tall = view.h > view.w; C = tall ? 9 : 14; R = tall ? 14 : 9; path = WIDE.map(function (p) { return tall ? [p[1], p[0]] : p; }); cells = {};
+    for (var i = 1; i < path.length; i++) { var a = path[i - 1], b = path[i], dx = Math.sign(b[0] - a[0]), dy = Math.sign(b[1] - a[1]), x = a[0], y = a[1]; cells[x + ',' + y] = 1; while (x !== b[0] || y !== b[1]) { x += dx; y += dy; cells[x + ',' + y] = 1; } }
+  }
+  function geo() { var u = Math.min((view.w - 12) / C, (view.h - 12) / R); return { u: u, x: (view.w - u * C) / 2, y: (view.h - u * R) / 2 }; }
+  function reset() { setup(); s = { cash: 160, hp: 20, wave: 0, foes: [], tw: [], sh: [], fx: [], q: [], qt: 0, on: false, fast: false }; pick = null; bar(); hud(); }
+  function hud() { $('#cash').textContent = s.cash; $('#hp').textContent = s.hp; $('#wave').textContent = s.wave; Array.prototype.forEach.call($('#bar').children, function (b) { if (b._cost) b.disabled = s.cash < b._cost(); }); }
+  function btn(html, f, o) { var b = document.createElement('button'); b.innerHTML = html; b.addEventListener('click', f); o = o || {}; if (o.cost) b._cost = o.cost; if (o.on !== undefined) b.setAttribute('aria-pressed', o.on); if (o.cls) b.className = o.cls; $('#bar').appendChild(b); }
+  function upCost(t) { return Math.round(T[t.k].cost * 0.8 * t.l); }
+  function bar() {
+    $('#bar').innerHTML = '';
+    if (pick) {
+      var t = pick;
+      if (t.l < 4) btn('Upgrade to ' + (t.l + 1) + '<small>' + upCost(t) + '</small>', function () { if (s.cash < upCost(t)) return; s.cash -= upCost(t); t.spent += upCost(t); t.l++; VT.beep(700, 0.1, 'triangle', 0.07); bar(); hud(); }, { cost: function () { return upCost(t); } });
+      btn('Sell<small>+' + Math.floor(t.spent * 0.7) + '</small>', function () { s.cash += Math.floor(t.spent * 0.7); s.tw.splice(s.tw.indexOf(t), 1); pick = null; bar(); hud(); });
+      btn('Back<small>towers</small>', function () { pick = null; bar(); hud(); });
+    } else {
+      T.forEach(function (t, i) { btn(t.n + '<small>' + t.cost + '</small>', function () { sel = i; bar(); hud(); }, { on: sel === i }); });
+      btn(s.on ? (s.fast ? 'Speed 2×' : 'Speed 1×') + '<small>toggle</small>' : 'Send wave<small>' + (s.wave + 1) + '</small>', function () { if (s.on) s.fast = !s.fast; else wave(); bar(); hud(); }, { cls: s.on ? '' : 'go' });
+    }
+  }
+  function wave() {
+    s.wave++; s.on = true; s.qt = 0; s.q = []; var n = 6 + s.wave * 2, hp = 20 * Math.pow(1.19, s.wave - 1);
+    for (var i = 0; i < n; i++) { var k = s.wave > 2 && i % 4 === 3 ? 'fast' : s.wave > 4 && i % 5 === 4 ? 'tank' : 'base'; s.q.push({ k: k, hp: hp * { base: 1, fast: 0.6, tank: 3 }[k], v: { base: 1.35, fast: 2.3, tank: 0.85 }[k], r: { base: 0.25, fast: 0.2, tank: 0.34 }[k], g: { base: 7, fast: 7, tank: 18 }[k] }); }
+    if (s.wave % 5 === 0) s.q.push({ k: 'boss', hp: hp * 11, v: 0.7, r: 0.42, g: 90 });
+  }
+  function at(d) { for (var i = 1; i < path.length; i++) { var a = path[i - 1], b = path[i], l = Math.abs(b[0] - a[0]) + Math.abs(b[1] - a[1]); if (d <= l) return [a[0] + (b[0] - a[0]) * d / l + 0.5, a[1] + (b[1] - a[1]) * d / l + 0.5]; d -= l; } return null; }
+  function hurt(f, d) { if (f.dead) return; f.hp -= d; if (f.hp <= 0) { f.dead = true; s.cash += f.g; s.fx.push({ x: f.x, y: f.y, r: 0.5, t: 0.25, c: '#ff5c5c' }); VT.beep(240, 0.04, 'square', 0.02); hud(); } }
+  function update(dt) {
+    if (s.fast) dt *= 2;
+    if (VT.preview && !s.wave) { s.cash = 900; [[2, 2, 0], [4, 4, 1], [5, 5, 0], [7, 3, 2], [9, 3, 0], [2, 5, 0], [11, 5, 1], [8, 1, 0]].forEach(function (p) { sel = p[2]; build(p[0], p[1]); }); s.wave = 5; s.tw.forEach(function (t, i) { t.l = 1 + i % 3; }); s.hp = 17; wave(); hud(); sel = 0; bar(); }
+    if (s.q.length) { s.qt -= dt; if (s.qt <= 0) { var f = s.q.shift(); f.max = f.hp; f.d = 0; f.slow = 0; s.foes.push(f); s.qt = f.k === 'fast' ? 0.4 : 0.75; } }
+    s.foes.forEach(function (f) { f.slow = Math.max(0, f.slow - dt); f.d += f.v * (f.slow ? 0.5 : 1) * dt; var p = at(f.d); if (!p) { f.dead = true; s.hp -= f.k === 'boss' ? 5 : 1; VT.beep(110, 0.2, 'sawtooth', 0.05); hud(); } else { f.x = p[0]; f.y = p[1]; } });
+    s.foes = s.foes.filter(function (f) { return !f.dead; });
+    if (s.hp <= 0) return end();
+    s.tw.forEach(function (t) {
+      var k = T[t.k], rg = k.r + (t.l - 1) * 0.25, b = null; t.cd -= dt;
+      s.foes.forEach(function (f) { if (Math.hypot(f.x - t.x - 0.5, f.y - t.y - 0.5) <= rg && (!b || f.d > b.d)) b = f; });
+      if (b) t.a = Math.atan2(b.y - t.y - 0.5, b.x - t.x - 0.5);
+      if (b && t.cd <= 0) { t.cd = k.cd; s.sh.push({ x: t.x + 0.5, y: t.y + 0.5, f: b, k: k, d: k.d * Math.pow(1.65, t.l - 1) }); }
+    });
+    s.sh.forEach(function (b) {
+      if (b.f.dead && !b.k.splash) { b.gone = true; return; }
+      var dx = b.f.x - b.x, dy = b.f.y - b.y, d = Math.hypot(dx, dy), m = b.k.v * dt;
+      if (d <= m) { b.gone = true; if (b.k.splash) { s.fx.push({ x: b.f.x, y: b.f.y, r: b.k.splash, t: 0.3, c: b.k.c }); s.foes.forEach(function (f) { if (Math.hypot(f.x - b.f.x, f.y - b.f.y) < b.k.splash) hurt(f, b.d); }); } else { if (b.k.slow) b.f.slow = 1.6; hurt(b.f, b.d); } }
+      else { b.x += dx / d * m; b.y += dy / d * m; }
+    });
+    s.sh = s.sh.filter(function (b) { return !b.gone; }); s.foes = s.foes.filter(function (f) { return !f.dead; });
+    s.fx.forEach(function (f) { f.t -= dt; }); s.fx = s.fx.filter(function (f) { return f.t > 0; });
+    if (s.on && !s.q.length && !s.foes.length) { s.on = false; s.cash += 25 + s.wave * 5; VT.submit(s.wave); best(); VT.beep(620, 0.2, 'triangle', 0.07); bar(); hud(); }
+  }
+  function free(x, y) { return x >= 0 && y >= 0 && x < C && y < R && !cells[x + ',' + y] && !s.tw.some(function (t) { return t.x === x && t.y === y; }); }
+  function build(x, y) { if (!free(x, y)) return false; if (s.cash < T[sel].cost) { VT.beep(150, 0.08, 'sawtooth', 0.04); return false; } s.cash -= T[sel].cost; s.tw.push({ x: x, y: y, k: sel, l: 1, cd: 0, a: -1.57, spent: T[sel].cost }); VT.beep(440, 0.07, 'triangle', 0.07); hud(); return true; }
+  function draw() {
+    ctx.fillStyle = '#07080a'; ctx.fillRect(0, 0, view.w, view.h); if (!path) return;
+    var g = geo(), u = g.u; ctx.save(); ctx.translate(g.x, g.y); ctx.scale(u, u); ctx.beginPath(); ctx.rect(0, 0, C, R); ctx.clip();
+    ctx.fillStyle = '#0d0f11'; ctx.fillRect(0, 0, C, R);
+    ctx.fillStyle = '#353b42'; for (var y = 1; y < R; y++) for (var x = 1; x < C; x++) ctx.fillRect(x - 0.03, y - 0.03, 0.06, 0.06);
+    function trace() { ctx.beginPath(); path.forEach(function (p, i) { ctx[i ? 'lineTo' : 'moveTo'](p[0] + 0.5, p[1] + 0.5); }); }
+    ctx.lineJoin = 'round'; ctx.strokeStyle = '#353b42'; ctx.lineWidth = 0.92; trace(); ctx.stroke(); ctx.strokeStyle = '#181b1e'; ctx.lineWidth = 0.82; trace(); ctx.stroke();
+    var e = path[path.length - 1], ex = Math.min(C - 0.5, e[0] + 0.5), ey = Math.min(R - 0.5, e[1] + 0.5); ctx.fillStyle = '#8b7dff'; ctx.save(); ctx.translate(ex, ey); ctx.rotate(0.785); ctx.fillRect(-0.24, -0.24, 0.48, 0.48); ctx.restore();
+    if (!s) return ctx.restore();
+    var ring = pick ? [pick.x, pick.y, T[pick.k].r + (pick.l - 1) * 0.25] : hover && free(hover[0], hover[1]) ? [hover[0], hover[1], T[sel].r] : null;
+    if (ring) { ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.beginPath(); ctx.arc(ring[0] + 0.5, ring[1] + 0.5, ring[2], 0, 7); ctx.fill(); ctx.strokeStyle = '#eef0f2'; ctx.lineWidth = 0.03; ctx.stroke(); }
+    s.tw.forEach(function (t) {
+      var k = T[t.k]; ctx.save(); ctx.translate(t.x + 0.5, t.y + 0.5); ctx.fillStyle = '#1f2327'; ctx.strokeStyle = k.c; ctx.lineWidth = 0.06; ctx.beginPath(); ctx.roundRect(-0.38, -0.38, 0.76, 0.76, 0.14); ctx.fill(); ctx.stroke();
+      for (var i = 0; i < t.l; i++) { ctx.fillStyle = '#eef0f2'; ctx.fillRect(-0.3 + i * 0.16, 0.24, 0.1, 0.07); }
+      ctx.rotate(t.a); ctx.fillStyle = k.c; ctx.fillRect(0, -0.07, 0.42, 0.14); ctx.beginPath(); if (t.k === 1) ctx.rect(-0.18, -0.18, 0.36, 0.36); else if (t.k === 2) { ctx.moveTo(0.22, 0); ctx.lineTo(0, 0.22); ctx.lineTo(-0.22, 0); ctx.lineTo(0, -0.22); } else ctx.arc(0, 0, 0.19, 0, 7); ctx.fill(); ctx.restore();
+    });
+    s.foes.forEach(function (f) { if (f.x === undefined) return; ctx.fillStyle = f.slow ? '#3ee6ff' : f.k === 'boss' ? '#8b7dff' : '#ff5c5c'; ctx.beginPath(); if (f.k === 'fast') { ctx.moveTo(f.x + f.r, f.y); ctx.lineTo(f.x, f.y + f.r); ctx.lineTo(f.x - f.r, f.y); ctx.lineTo(f.x, f.y - f.r); } else if (f.k === 'base') ctx.arc(f.x, f.y, f.r, 0, 7); else ctx.rect(f.x - f.r, f.y - f.r, f.r * 2, f.r * 2); ctx.fill(); if (f.hp < f.max) { ctx.fillStyle = '#0a0b0c'; ctx.fillRect(f.x - 0.3, f.y - f.r - 0.17, 0.6, 0.08); ctx.fillStyle = '#c8ff2e'; ctx.fillRect(f.x - 0.3, f.y - f.r - 0.17, 0.6 * f.hp / f.max, 0.08); } });
+    s.sh.forEach(function (b) { ctx.fillStyle = b.k.c; ctx.beginPath(); ctx.arc(b.x, b.y, 0.09, 0, 7); ctx.fill(); });
+    s.fx.forEach(function (f) { ctx.globalAlpha = Math.min(1, f.t * 3); ctx.strokeStyle = f.c; ctx.lineWidth = 0.07; ctx.beginPath(); ctx.arc(f.x, f.y, f.r * (1 - f.t), 0, 7); ctx.stroke(); }); ctx.globalAlpha = 1;
+    ctx.restore();
+  }
+  loop = VT.loop(update, draw);
+  function cell(e) { var r = cv.getBoundingClientRect(), g = geo(); return [Math.floor((e.clientX - r.left - g.x) / g.u), Math.floor((e.clientY - r.top - g.y) / g.u)]; }
+  cv.addEventListener('pointermove', function (e) { hover = e.pointerType === 'mouse' ? cell(e) : null; });
+  cv.addEventListener('pointerleave', function () { hover = null; });
+  cv.addEventListener('pointerdown', function (e) { if (!loop.running) return; var c = cell(e), t = s.tw.filter(function (t) { return t.x === c[0] && t.y === c[1]; })[0]; if (t) { pick = t === pick ? null : t; } else if (pick) pick = null; else build(c[0], c[1]); bar(); hud(); });
+  function best() { var b = VT.getBest(); $('#best').textContent = b === null ? '–' : b; }
+  function end() { if (VT.preview) { s.hp = 9; return; } loop.stop(); draw(); var w = Math.max(0, s.wave - 1), r = VT.submit(w); best(); VT.overlay(ov, { eyebrow: r.isNew && !r.first ? 'New best' : 'Core lost', title: w + (w === 1 ? ' wave' : ' waves'), sub: 'cleared', stats: [['Towers', s.tw.length], ['Best', r.best, true]], button: 'Try again', onAction: start }); }
+  function start() { VT.hide(ov); reset(); best(); loop.start(); }
+  window.addEventListener('keydown', function (e) { if (e.repeat || !loop.running) return; if (+e.key >= 1 && +e.key <= 3) { sel = +e.key - 1; pick = null; bar(); hud(); } else if (e.code === 'Space') { if (s.on) s.fast = !s.fast; else wave(); bar(); hud(); } else if (e.code === 'KeyP') pause(); });
+  function pause() { if (loop.running) { loop.stop(); VT.overlay(ov, { eyebrow: 'Paused', title: 'Grid Defense', button: 'Resume', onAction: function () { VT.hide(ov); loop.start(); } }); } }
+  VT.onPause(pause);
+  reset(); draw(); best();
+  VT.overlay(ov, { eyebrow: 'Tower defense', title: 'Grid Defense', sub: 'Place towers beside the path to stop each wave before it reaches the core. Bolt is fast, Blast hits groups, Frost slows. Tap a tower to upgrade it.', button: 'Start', onAction: start, hint: 'Click or tap · 1–3 towers · Space next wave' });
+  VT.ready();
+})();
+</script>
+</body>
+</html>

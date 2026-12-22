@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "typecheck": "tsc -b",
     "icons": "node scripts/gen-icons.mjs",
-    "thumbs": "node scripts/capture-thumbs.mjs"
+    "thumbs": "node scripts/capture-thumbs.mjs",
+    "check:seo": "node scripts/check-seo.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.460.0",

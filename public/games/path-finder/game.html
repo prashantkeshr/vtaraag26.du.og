@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en" data-voltara-game data-vt-theme="ocean">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Path Finder — VOLTARA</title>
+<link rel="canonical" href="https://voltara.dhurta.com/games/path-finder/" />
+<script src="../_shared/themes.js"></script>
+<link rel="stylesheet" href="../_shared/vt.css" />
+<style>
+  .board { position: relative; display: grid; gap: calc(var(--cell) * .08); touch-action: none; }
+  .c { width: var(--cell); height: var(--cell); border-radius: calc(var(--cell) * .18); background: var(--raise2); border: 1px solid var(--line2); }
+  .c.w { background: none; border-color: transparent; } .c.on { background: color-mix(in srgb, var(--lime) 28%, var(--raise)); border-color: var(--lime); }
+  .c.s { background: var(--violet); border-color: var(--violet); }
+  .board svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; } .board polyline { fill: none; stroke: var(--lime); stroke-linecap: round; stroke-linejoin: round; }
+  .board.hint polyline { stroke: var(--amber); }
+</style>
+</head>
+<body>
+<div class="vt-app">
+  <div class="vt-hud"><div class="vt-stat accent"><b>Level</b><span id="lv">1</span></div><div class="vt-stat"><b>Filled</b><span id="fill">0/0</span></div><div class="vt-spacer"></div><div class="vt-stat"><b>Best level</b><span id="best">–</span></div><button class="vt-btn vt-btn--sm" id="hint">Hint</button><button class="vt-btn vt-btn--sm" id="re">Reset</button></div>
+  <div class="vt-stage" id="stage"><div class="vt-center"><div class="board" id="board" role="application" aria-label="Path puzzle. Drag from the start square, or use the arrow keys."></div></div><div class="vt-overlay" id="ov" hidden></div></div>
+</div>
+<script src="../_shared/vt.js"></script>
+<script>
+(function () {
+  var $ = VT.$, board = $('#board'), ov = $('#ov'), lv = 1, C, R, open, sol, path, drag = false, done, line;
+  /** Walk a random self-avoiding path and keep only its cells, so a solution always exists. */
+  function gen() {
+    C = Math.min(8, 4 + (lv / 3 | 0)); R = Math.min(8, 4 + ((lv + 1) / 3 | 0)); var want = Math.floor(C * R * 0.82), best = [];
+    for (var t = 0; t < 400 && best.length < want; t++) {
+      var p = [VT.randInt(0, C * R - 1)], used = {}; used[p[0]] = 1;
+      while (true) { var o = nb(p[p.length - 1]).filter(function (q) { return !used[q]; }); if (!o.length) break; o = VT.shuffle(o).map(function (q) { return [q, nb(q).filter(function (z) { return !used[z]; }).length + Math.random() * 0.9]; }).sort(function (a, b) { return a[1] - b[1]; }); used[o[0][0]] = 1; p.push(o[0][0]); }
+      if (p.length > best.length && (p.length < C * R || lv > 4 || t > 200)) best = p;
+    }
+    sol = best; open = {}; sol.forEach(function (c) { open[c] = 1; });
+  }
+  function nb(p) { var x = p % C, o = []; if (x) o.push(p - 1); if (x < C - 1) o.push(p + 1); if (p >= C) o.push(p - C); if (p < C * R - C) o.push(p + C); return o; }
+  function fit() { var r = $('#stage').getBoundingClientRect(); board.style.setProperty('--cell', Math.floor(Math.min((r.width - 30) / (C * 1.08), (r.height - 30) / (R * 1.08), 100)) + 'px'); }
+  function start() { gen(); board.style.gridTemplateColumns = 'repeat(' + C + ', auto)'; board.innerHTML = '<svg viewBox="0 0 ' + C + ' ' + R + '" preserveAspectRatio="none" aria-hidden="true"><polyline stroke-width=".2"/></svg>'; line = board.querySelector('polyline'); for (var i = 0; i < C * R; i++) { var d = document.createElement('div'); d.dataset.i = i; board.appendChild(d); } fit(); reset(); }
+  function reset() { path = [sol[0]]; done = false; board.classList.remove('hint'); render(); }
+  function render() {
+    for (var i = 0; i < C * R; i++) board.children[i + 1].className = 'c' + (!open[i] ? ' w' : i === sol[0] ? ' s' : path.indexOf(i) !== -1 ? ' on' : '');
+    line.setAttribute('points', path.map(function (p) { return (p % C + 0.5) + ',' + ((p / C | 0) + 0.5); }).join(' ')); $('#lv').textContent = lv; $('#fill').textContent = path.length + '/' + sol.length; $('#best').textContent = VT.getBest() || '–';
+  }
+  function step(q) {
+    if (done || !open[q]) return; var k = path.indexOf(q); if (k !== -1) { if (k < path.length - 1) { path = path.slice(0, k + 1); render(); } return; }
+    if (nb(path[path.length - 1]).indexOf(q) === -1) return; path.push(q); board.classList.remove('hint'); VT.beep(300 + path.length * 12, 0.04, 'triangle', 0.06); render();
+    if (path.length === sol.length) { done = true; drag = false; VT.submit(lv); VT.beep(700, 0.25, 'triangle', 0.08); setTimeout(function () { lv++; start(); }, 750); }
+  }
+  function at(e) { var t = document.elementFromPoint(e.clientX, e.clientY); return t && t.dataset && t.dataset.i !== undefined ? +t.dataset.i : -1; }
+  board.addEventListener('pointerdown', function (e) { if (!ov.hidden) return; drag = true; try { board.releasePointerCapture(e.pointerId); } catch (x) {} var i = at(e); if (i >= 0) step(i); });
+  window.addEventListener('pointermove', function (e) { if (drag && e.buttons) { var i = at(e); if (i >= 0) step(i); } }); window.addEventListener('pointerup', function () { drag = false; });
+  window.addEventListener('keydown', function (e) { if (!ov.hidden) return; var h = path[path.length - 1], x = h % C, q = { ArrowLeft: x ? h - 1 : -1, ArrowRight: x < C - 1 ? h + 1 : -1, ArrowUp: h - C, ArrowDown: h + C }[e.key]; if (q >= 0 && q < C * R) step(q); if (e.key === 'Backspace' && path.length > 1 && !done) { path.pop(); render(); } });
+  $('#re').addEventListener('click', reset);
+  $('#hint').addEventListener('click', function () { if (done || !ov.hidden) return; var k = 0; while (k < path.length && path[k] === sol[k]) k++; path = sol.slice(0, Math.min(sol.length - 1, k + 3)); board.classList.add('hint'); render(); });
+  new ResizeObserver(function () { if (C) fit(); }).observe($('#stage'));
+  lv = (VT.getBest() || 0) + 1; start();
+  VT.overlay(ov, { eyebrow: 'One line puzzle', title: 'Path Finder', sub: 'Draw one continuous line from the start square that visits every tile exactly once. Drag back over your line to undo.', button: lv > 1 ? 'Continue · level ' + lv : 'Start', onAction: function () { VT.hide(ov); }, hint: 'Drag · Arrow keys · Backspace' });
+  if (VT.preview) setTimeout(function () { lv = 9; start(); path = sol.slice(0, sol.length * 0.6 | 0); render(); }, 60);
+  VT.ready();
+})();
+</script>
+</body>
+</html>

@@ -1,10 +1,12 @@
 import { Gamepad2, Keyboard, Monitor, MousePointer2, ShieldCheck, Smartphone } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { categoryName } from '../data/categories';
+import { gameContent } from '../data/games/content';
 import { useLocalState } from '../hooks/useLocalState';
 import { CONTROL_LABEL, DURATION_LABEL, ORIENTATION_LABEL, formatPlaytime, timeAgo } from '../lib/format';
 import type { ControlScheme, Game } from '../types/game';
 import { DifficultyMeter } from './DifficultyMeter';
+import { categoryUrl } from '../lib/routes';
 
 const CONTROL_ICON: Record<ControlScheme, typeof Keyboard> = { keyboard: Keyboard, mouse: MousePointer2, touch: Smartphone };
 
@@ -13,11 +15,12 @@ const SOURCE_LABEL = { original: 'VOLTARA Original', licensed: 'Licensed game', 
 export function GameMetadata({ game }: { game: Game }) {
   const { history } = useLocalState();
   const rec = history[game.slug];
+  const content = gameContent[game.slug];
   return (
     <div className="meta">
       <div className="meta__main">
         <p className="eyebrow">
-          <Link to={`/categories/${game.category}`}>{categoryName(game.category)}</Link> · {game.subcategory}
+          <Link to={categoryUrl(game.category)}>{categoryName(game.category)}</Link> · {game.subcategory}
         </p>
         <h1 className="meta__title">{game.title}</h1>
         <p className="meta__tagline">{game.tagline}</p>
@@ -25,7 +28,7 @@ export function GameMetadata({ game }: { game: Game }) {
 
         {game.instructions.length > 0 && (
           <div className="meta__block">
-            <h2 className="meta__h">How to play</h2>
+            <h2 className="meta__h">How to play {game.title}</h2>
             <ol className="meta__steps">
               {game.instructions.map((s) => (
                 <li key={s}>{s}</li>
@@ -50,11 +53,35 @@ export function GameMetadata({ game }: { game: Game }) {
           </div>
         )}
 
+        {content && (
+          <>
+            <div className="meta__block">
+              <h2 className="meta__h">Tips</h2>
+              <ul className="meta__tips">
+                {content.tips.map((t) => (
+                  <li key={t}>{t}</li>
+                ))}
+              </ul>
+            </div>
+            <div className="meta__block">
+              <h2 className="meta__h">Questions</h2>
+              <div className="faq">
+                {content.faq.map((f) => (
+                  <div key={f.q}>
+                    <h3>{f.q}</h3>
+                    <p>{f.a}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </>
+        )}
+
         {game.tags.length > 0 && (
           <ul className="tags" aria-label="Tags">
             {game.tags.map((t) => (
               <li key={t}>
-                <Link to={`/discover?q=${encodeURIComponent(t)}`} className="chip chip--button">
+                <Link to={`/discover/?q=${encodeURIComponent(t)}`} className="chip chip--button">
                   {t}
                 </Link>
               </li>
@@ -96,7 +123,7 @@ export function GameMetadata({ game }: { game: Game }) {
         <div>
           <dt>Players</dt>
           <dd>
-            <Gamepad2 size={14} aria-hidden="true" /> {game.multiplayer ? 'Multiplayer' : 'Single player'}
+            <Gamepad2 size={14} aria-hidden="true" /> {game.multiplayer ? '1–2 on one screen' : 'Single player'}
           </dd>
         </div>
         <div>

@@ -1,10 +1,13 @@
-import { ArrowRight, Play } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { ArrowRight, Play, Shuffle } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
 import { playableGames } from '../data/games';
 import type { Game } from '../types/game';
 import { GameArt } from './GameArt';
+import { gameUrl } from '../lib/routes';
 
 export function Hero({ spotlight }: { spotlight: Game }) {
+  const navigate = useNavigate();
+  const surprise = () => navigate(gameUrl(playableGames[Math.floor(Math.random() * playableGames.length)].slug));
   return (
     <section className="hero" aria-labelledby="hero-title">
       <div className="hero__bg" aria-hidden="true">
@@ -24,7 +27,7 @@ export function Hero({ spotlight }: { spotlight: Game }) {
       <div className="hero__inner">
         <div className="hero__copy">
           <p className="eyebrow hero__eyebrow">
-            <span className="hero__dot" aria-hidden="true" /> {playableGames.length} games ready to play
+            <span className="hero__dot" aria-hidden="true" /> {playableGames.length} free games, no download
           </p>
           <h1 id="hero-title" className="hero__title">
             ENTER THE
@@ -32,24 +35,24 @@ export function Hero({ spotlight }: { spotlight: Game }) {
             <span>VOLTARA.</span>
           </h1>
           <p className="hero__lead">
-            Instant-play browser games.
+            Free online games, right in your browser.
             <br />
             No account. No waiting. Just play.
           </p>
           <div className="hero__actions">
-            <Link to="/discover" className="btn btn--primary btn--xl">
+            <Link to="/discover/" className="btn btn--primary btn--xl">
               EXPLORE GAMES <ArrowRight size={18} aria-hidden="true" />
             </Link>
-            <Link to={`/games/${spotlight.slug}`} className="btn btn--xl btn--ghost">
-              <Play size={16} fill="currentColor" strokeWidth={0} aria-hidden="true" /> Play {spotlight.title}
-            </Link>
+            <button type="button" className="btn btn--xl btn--ghost" onClick={surprise}>
+              <Shuffle size={16} aria-hidden="true" /> Surprise me
+            </button>
           </div>
         </div>
 
-        <Link to={`/games/${spotlight.slug}`} className="hero__spot" aria-label={`Play ${spotlight.title}`}>
+        <Link to={gameUrl(spotlight.slug)} className="hero__spot" aria-label={`Play ${spotlight.title}`}>
           <GameArt game={spotlight} className="hero__spot-art" />
           <span className="hero__spot-meta">
-            <span className="eyebrow">Spotlight · VOLTARA Original</span>
+            <span className="eyebrow">Today’s pick</span>
             <span className="hero__spot-title">{spotlight.title}</span>
             <span className="hero__spot-tag">{spotlight.tagline}</span>
           </span>

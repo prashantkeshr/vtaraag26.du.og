@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en" data-voltara-game data-vt-theme="synth">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Target Nine — VOLTARA</title>
+<link rel="canonical" href="https://voltara.dhurta.com/games/target-nine/" />
+<script src="../_shared/themes.js"></script>
+<link rel="stylesheet" href="../_shared/vt.css" />
+<style>
+  .board { display: grid; grid-auto-rows: minmax(0, 1fr); grid-template-columns: repeat(3, minmax(0, 1fr)); gap: calc(var(--size) / 32); width: var(--size); height: var(--size); }
+  .p { border: 2px solid var(--line2); border-radius: 14px; background: var(--panel); font: 600 calc(var(--size) / 14) var(--mono); color: var(--dim); transition: background .1s, transform .1s; }
+  .p:nth-child(3n+1) { --c: var(--lime); } .p:nth-child(3n+2) { --c: var(--cyan); } .p:nth-child(3n) { --c: var(--amber); }
+  .p.on { background: var(--c); border-color: var(--c); color: var(--ink); transform: scale(1.03); box-shadow: 0 0 30px color-mix(in srgb, var(--c) 45%, transparent); }
+  .p.err { background: var(--red); border-color: var(--red); }
+</style>
+</head>
+<body>
+<div class="vt-app">
+  <div class="vt-hud"><div class="vt-stat accent"><b>Round</b><span id="round">0</span></div><div class="vt-stat"><b>Status</b><span id="st">Ready</span></div><div class="vt-spacer"></div><div class="vt-stat"><b>Best</b><span id="best">–</span></div></div>
+  <div class="vt-stage" id="stage"><div class="vt-center"><div class="board" id="board" role="group" aria-label="Nine pads"></div></div><div class="vt-overlay" id="ov" hidden></div></div>
+</div>
+<script src="../_shared/vt.js"></script>
+<script>
+(function () {
+  var $ = VT.$, board = $('#board'), ov = $('#ov'), F = [262, 294, 330, 349, 392, 440, 494, 523, 587], seq = [], pos = 0, open = false, run = 0, mode = 'classic';
+  function fit() { var r = $('#stage').getBoundingClientRect(); board.style.setProperty('--size', Math.floor(Math.min(r.width, r.height, 640) - 40) + 'px'); }
+  new ResizeObserver(fit).observe($('#stage')); fit();
+  for (var i = 0; i < 9; i++) (function (i) { var b = document.createElement('button'); b.className = 'p'; b.textContent = i + 1; b.setAttribute('aria-label', 'Pad ' + (i + 1)); b.addEventListener('pointerdown', function () { press(i); }); b.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); press(i); } }); board.appendChild(b); })(i);
+  function light(i, ms, cls) { var b = board.children[i]; b.classList.add(cls || 'on'); setTimeout(function () { b.classList.remove(cls || 'on'); }, ms); }
+  function st(t) { $('#st').textContent = t; }
+  function best() { var b = VT.getBest(mode); $('#best').textContent = b === null ? '–' : b; }
+  function show() {
+    open = false; st('Watch'); $('#round').textContent = seq.length; var my = ++run, gap = Math.max(260, 620 - seq.length * 24);
+    seq.forEach(function (p, k) { setTimeout(function () { if (my !== run) return; light(p, gap * 0.62); VT.beep(F[p], gap / 1000 * 0.7, 'triangle', 0.09); }, 500 + k * gap); });
+    setTimeout(function () { if (my === run) { open = true; pos = 0; st(mode === 'reverse' ? 'Repeat backwards' : 'Your turn'); } }, 520 + seq.length * gap);
+  }
+  function add() { var n; do { n = VT.randInt(0, 8); } while (n === seq[seq.length - 1]); seq.push(n); show(); }
+  function press(i) {
+    if (!open || !ov.hidden) return; var want = mode === 'reverse' ? seq[seq.length - 1 - pos] : seq[pos];
+    if (i !== want) { open = false; run++; light(i, 500, 'err'); light(want, 900); VT.beep(120, 0.4, 'sawtooth', 0.06); var d = seq.length - 1, r = VT.submit(d, { key: mode }); best(); setTimeout(function () { VT.overlay(ov, { eyebrow: r.isNew && !r.first ? 'New best' : 'Sequence broken', title: d + (d === 1 ? ' step' : ' steps'), stats: [['Best', r.best, true]], button: 'Play again', onAction: function () { VT.hide(ov); start(mode); }, secondary: { label: 'Change mode', onAction: menu } }); }, 950); return; }
+    light(i, 160); VT.beep(F[i], 0.16, 'triangle', 0.09); if (++pos === seq.length) { open = false; st('Correct'); var my = run; setTimeout(function () { if (my === run) add(); }, 550); }
+  }
+  function start(m) { mode = m; seq = []; best(); add(); }
+  function menu() { VT.menu(ov, { eyebrow: 'Memory', title: 'Target Nine', sub: 'Watch the pads light up, then repeat the sequence. It grows by one every round and plays faster as you go.', options: [{ label: 'Classic', onAction: function () { start('classic'); } }, { label: 'Reverse', onAction: function () { start('reverse'); } }] }); }
+  window.addEventListener('keydown', function (e) { var k = +e.key; if (k >= 1 && k <= 9 && !e.repeat) press(k - 1); });
+  best(); menu();
+  if (VT.preview) setTimeout(function () { run++; $('#round').textContent = 8; st('Watch'); board.children[1].classList.add('on'); board.children[5].classList.add('on'); board.children[6].classList.add('on'); }, 60);
+  VT.ready();
+})();
+</script>
+</body>
+</html>

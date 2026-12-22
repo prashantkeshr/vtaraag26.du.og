@@ -75,7 +75,7 @@ export function FilterBar({ filters, onChange, showCategories, count }: Props) {
           <Select label="Orientation" value={filters.orientation} options={[['any', 'Any'], ['landscape', ORIENTATION_LABEL.landscape], ['portrait', ORIENTATION_LABEL.portrait]]} onChange={(orientation) => onChange({ orientation })} />
           <Select label="Play duration" value={filters.duration} options={[['any', 'Any'], ...(Object.entries(DURATION_LABEL) as [Filters['duration'], string][])]} onChange={(duration) => onChange({ duration })} />
           <div className="filters__toggles">
-            <Toggle label="Playable now" checked={filters.playable} onChange={(playable) => onChange({ playable })} />
+            <Toggle label="Include upcoming" checked={!filters.playable} onChange={(v) => onChange({ playable: !v })} />
             <Toggle label="New" checked={filters.isNew} onChange={(isNew) => onChange({ isNew })} />
             <Toggle label="Favorites" checked={filters.favorites} onChange={(favorites) => onChange({ favorites })} />
             <Toggle label="Multiplayer" checked={filters.multiplayer} onChange={(multiplayer) => onChange({ multiplayer })} />
@@ -90,7 +90,7 @@ export function FilterBar({ filters, onChange, showCategories, count }: Props) {
                   controls: defaultFilters.controls,
                   orientation: defaultFilters.orientation,
                   duration: defaultFilters.duration,
-                  playable: false,
+                  playable: true,
                   isNew: false,
                   favorites: false,
                   multiplayer: false,

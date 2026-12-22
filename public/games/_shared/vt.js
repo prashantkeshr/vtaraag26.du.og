@@ -18,6 +18,7 @@
     /** ?preview=1: used to capture catalog thumbnails. Skips the intro card, starts play, stays silent. */
     preview: /[?&]preview=1/.test(location.search),
   };
+  if (VT.preview) VT.reducedMotion = true; // captures must not catch a half-finished transition
   var introSkipped = false;
 
   function post(msg) {
@@ -120,6 +121,7 @@
     // Initial sizing is silent; the ResizeObserver fires cb asynchronously once the caller is set up.
     fit(true);
     new ResizeObserver(function () { fit(); }).observe(canvas);
+    if (window.VTThemes) VTThemes.onChange(function () { fit(); });
     return state;
   };
 
@@ -196,6 +198,24 @@
   };
   VT.hide = function (el) { el.hidden = true; el.innerHTML = ''; };
 
+  /** Overlay with several choices (modes, sizes, opponents).
+   *  opts: { eyebrow, title, sub, stats, hint, options: [{ label, note, onAction }] } — the first option is the default. */
+  VT.menu = function (el, opts) {
+    var first = opts.options[0];
+    VT.overlay(el, { eyebrow: opts.eyebrow, title: opts.title, sub: opts.sub, stats: opts.stats, hint: opts.hint, button: first.label, onAction: function () { VT.hide(el); first.onAction(); } });
+    if (VT.preview) return;
+    var row = el.querySelector('[data-act="main"]').parentNode;
+    row.className = 'vt-options';
+    row.removeAttribute('style');
+    opts.options.slice(1).forEach(function (o) {
+      var b = document.createElement('button');
+      b.className = 'vt-btn';
+      b.textContent = o.label;
+      b.addEventListener('click', function (e) { e.stopPropagation(); VT.hide(el); o.onAction(); });
+      row.appendChild(b);
+    });
+  };
+
   // ── Utilities ────────────────────────────────────────────────
   VT.rand = function (a, b) { return a + Math.random() * (b - a); };
   VT.randInt = function (a, b) { return Math.floor(a + Math.random() * (b - a + 1)); };
@@ -210,11 +230,49 @@
   VT.fmt = function (n) { return Math.round(n).toLocaleString('en-US'); };
   VT.$ = function (sel) { return document.querySelector(sel); };
 
+  // ── Theme picker ─────────────────────────────────────────────
+  function mountThemePicker() {
+    var hud = document.querySelector('.vt-hud');
+    if (!hud || !window.VTThemes || VT.preview) return;
+    var btn = document.createElement('button');
+    btn.className = 'vt-theme-btn';
+    btn.type = 'button';
+    btn.title = 'Change theme';
+    btn.setAttribute('aria-label', 'Change theme');
+    btn.setAttribute('aria-expanded', 'false');
+    btn.innerHTML = '<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 2a8 8 0 0 1 0 16z" fill="currentColor"/></svg>';
+    hud.appendChild(btn);
+    var panel = null;
+    function close() { if (panel) { panel.remove(); panel = null; btn.setAttribute('aria-expanded', 'false'); } }
+    function open() {
+      pauseListeners.forEach(function (fn) { fn(); });
+      panel = document.createElement('div');
+      panel.className = 'vt-themes';
+      panel.setAttribute('role', 'group');
+      panel.setAttribute('aria-label', 'Theme');
+      VTThemes.list().forEach(function (t) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.setAttribute('aria-pressed', String(t.id === VTThemes.current()));
+        b.innerHTML = '<i style="background:#' + t.p.bg + ';border-color:#' + t.p.line2 + '"><u style="background:#' + t.p.lime + '"></u><u style="background:#' + t.p.violet + '"></u><u style="background:#' + t.p.cyan + '"></u></i>' + t.name;
+        b.addEventListener('click', function () { VTThemes.set(t.id); close(); btn.focus(); });
+        panel.appendChild(b);
+      });
+      document.body.appendChild(panel);
+      btn.setAttribute('aria-expanded', 'true');
+      panel.querySelector('[aria-pressed="true"]').focus();
+    }
+    btn.addEventListener('click', function (e) { e.stopPropagation(); if (panel) close(); else open(); });
+    document.addEventListener('pointerdown', function (e) { if (panel && !panel.contains(e.target) && !btn.contains(e.target)) close(); }, true);
+    window.addEventListener('keydown', function (e) { if (panel) { if (e.key === 'Escape') { close(); btn.focus(); } e.stopImmediatePropagation(); } }, true);
+  }
+
   // ── Handshake ────────────────────────────────────────────────
   /** Each game calls VT.ready() once its init code has run without errors.
    *  If it never does (crash, missing file), the host shows an error state. */
   VT.ready = function () {
     if (VT.reducedMotion) document.documentElement.classList.add('reduced-motion');
+    mountThemePicker();
     post({ type: 'voltara:ready', slug: slug });
   };
 

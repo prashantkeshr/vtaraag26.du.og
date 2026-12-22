@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en" data-voltara-game data-vt-theme="walnut">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Chess — VOLTARA</title>
+<link rel="canonical" href="https://voltara.dhurta.com/games/chess/" />
+<script src="../_shared/themes.js"></script>
+<link rel="stylesheet" href="../_shared/vt.css" />
+<style>
+  .board { display: grid; grid-auto-rows: minmax(0, 1fr); grid-template-columns: repeat(8, minmax(0, 1fr)); width: var(--size); height: var(--size); border-radius: 6px; overflow: hidden; border: 1px solid var(--line2); }
+  .sq { position: relative; padding: 0; border: 0; border-radius: 0; background: #e6d3b1; color: #1d1209; font-size: calc(var(--size) / 8 * .8); line-height: 1; display: grid; place-items: center; font-family: 'Segoe UI Symbol', 'Noto Sans Symbols 2', 'Apple Symbols', 'DejaVu Sans', serif; }
+  .sq.d { background: #a4744a; }
+  .sq span { position: relative; z-index: 1; pointer-events: none; }
+  .sq .w { color: #fffaf0; -webkit-text-stroke: calc(var(--size) / 460) #2a1a0d; paint-order: stroke fill; }
+  .sq .b { color: #1c120a; }
+  .sq.last::before { content: ''; position: absolute; inset: 0; background: rgba(240, 200, 70, .42); }
+  .sq.sel::before { content: ''; position: absolute; inset: 0; background: rgba(90, 170, 90, .6); }
+  .sq.chk::before { content: ''; position: absolute; inset: 0; background: rgba(220, 50, 40, .65); }
+  .sq.can::after { content: ''; position: absolute; width: 28%; height: 28%; border-radius: 50%; background: rgba(30, 90, 40, .55); z-index: 2; }
+  .sq.cap::after { width: 86%; height: 86%; background: none; border: calc(var(--size) / 120) solid rgba(30, 90, 40, .6); }
+  .sq:focus-visible { outline: 3px solid #1d6fd6; outline-offset: -3px; z-index: 3; }
+  .sq small { position: absolute; left: 3px; top: 2px; font: 600 10px var(--mono); opacity: .55; }
+</style>
+</head>
+<body>
+<div class="vt-app">
+  <div class="vt-hud">
+    <div class="vt-stat accent"><b>Turn</b><span id="turn">White</span></div>
+    <div class="vt-stat"><b>Move</b><span id="num">1</span></div>
+    <div class="vt-stat"><b>Material</b><span id="mat">=</span></div>
+    <div class="vt-spacer"></div>
+    <button class="vt-btn vt-btn--sm" id="undo">Undo</button>
+    <button class="vt-btn vt-btn--sm" id="new">New</button>
+  </div>
+  <div class="vt-stage" id="stage">
+    <div class="vt-center"><div class="vt-wrap">
+      <div class="board" id="board" role="group" aria-label="Chess board"></div>
+      <div class="vt-msg" id="msg" role="status"></div>
+    </div></div>
+    <div class="vt-overlay" id="ov" hidden></div>
+  </div>
+</div>
+<script src="engine.js"></script>
+<script src="../_shared/vt.js"></script>
+<script>
+(function () {
+  var E = ChessEngine, $ = VT.$;
+  var board = $('#board'), ov = $('#ov'), msg = $('#msg');
+  var G = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' }, NAME = { k: 'king', q: 'queen', r: 'rook', b: 'bishop', n: 'knight', p: 'pawn' };
+  var VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+  var s = E.create(), hist = [], sel = -1, moves = [], last = null, ai = 0, flip = false, busy = false, token = 0;
+  var sq = [];
+  for (var i = 0; i < 64; i++) { (function (i) {
+    var b = document.createElement('button');
+    b.addEventListener('click', function () { tap(flip ? 63 - i : i); });
+    b.addEventListener('keydown', function (e) {
+      var d = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -8, ArrowDown: 8 }[e.key];
+      if (d && sq[i + d]) sq[i + d].focus();
+    });
+    board.appendChild(b); sq.push(b);
+  })(i); }
+
+  function fit() { var r = $('#stage').getBoundingClientRect(); board.style.setProperty('--size', Math.floor(Math.min(r.width - 20, r.height - 60, 760) / 8) * 8 + 'px'); }
+  new ResizeObserver(fit).observe($('#stage')); fit();
+
+  function render() {
+    var st = E.status(s), mat = 0, ck = E.inCheck(s, s.w) ? s.b.indexOf(s.w ? 'K' : 'k') : -1;
+    for (var v = 0; v < 64; v++) {
+      var i = flip ? 63 - v : v, p = s.b[i], el = sq[v], w = E.isW(p), t = moves.some(function (m) { return m.f === sel && m.t === i; });
+      el.className = 'sq' + (((i & 7) + (i >> 3)) % 2 ? ' d' : '') + (last && (last.f === i || last.t === i) ? ' last' : '') + (i === sel ? ' sel' : '') + (i === ck ? ' chk' : '') + (t ? ' can' + (p !== '.' ? ' cap' : '') : '');
+      el.innerHTML = (p === '.' ? '' : '<span class="' + (w ? 'w' : 'b') + '">' + G[p.toLowerCase()] + '\uFE0E</span>') + (v % 8 === 0 ? '<small>' + (8 - (i >> 3)) + '</small>' : '');
+      el.setAttribute('aria-label', 'abcdefgh'[i & 7] + (8 - (i >> 3)) + (p === '.' ? ' empty' : (w ? ' white ' : ' black ') + NAME[p.toLowerCase()]) + (t ? ', legal move' : ''));
+      if (p !== '.') mat += (w ? 1 : -1) * VAL[p.toLowerCase()];
+    }
+    $('#turn').textContent = s.w ? 'White' : 'Black';
+    $('#num').textContent = (hist.length >> 1) + 1;
+    $('#mat').textContent = mat ? (mat > 0 ? 'White +' : 'Black +') + Math.abs(mat) : 'Even';
+    $('#undo').disabled = !hist.length || busy;
+    msg.textContent = busy ? 'Computer is thinking…' : st === 'check' ? 'Check!' : ai && s.w ? 'Your move' : '';
+    return st;
+  }
+
+  function tap(i) {
+    if (busy || !ov.hidden) return;
+    var ms = moves.filter(function (m) { return m.f === sel && m.t === i; });
+    if (ms.length > 1) return promote(ms);
+    if (ms.length) return go(ms[0]);
+    var p = s.b[i];
+    sel = p !== '.' && E.isW(p) === s.w && sel !== i ? i : -1;
+    render();
+  }
+
+  function promote(ms) {
+    VT.menu(ov, { title: 'Promote pawn', options: ['q', 'r', 'b', 'n'].map(function (k) {
+      return { label: NAME[k], onAction: function () { go(ms.filter(function (m) { return m.p === k; })[0]); } };
+    }) });
+  }
+
+  function go(m) {
+    var cap = s.b[m.t] !== '.' || m.e;
+    hist.push({ s: s, last: last });
+    s = E.play(s, m); last = m; sel = -1; moves = E.legal(s);
+    VT.beep(cap ? 220 : 340, 0.06, 'triangle', 0.07);
+    var st = render();
+    if (st !== 'play' && st !== 'check') return setTimeout(function () { end(st); }, 500);
+    if (ai && !s.w) {
+      busy = true; render();
+      var my = ++token;
+      setTimeout(function () {
+        if (my !== token) return;
+        var a = E.best(s, ai);
+        busy = false; go(a);
+      }, 260);
+    }
+  }
+
+  function end(st) {
+    var white = !s.w, mate = st === 'checkmate';
+    if (ai && mate && white) VT.submit((VT.getBest('wins') || 0) + 1, { key: 'wins' });
+    VT.overlay(ov, {
+      eyebrow: mate ? 'Checkmate' : 'Draw',
+      title: mate ? (ai ? (white ? 'You win' : 'Computer wins') : (white ? 'White wins' : 'Black wins')) : 'Drawn game',
+      sub: mate ? 'In ' + Math.ceil(hist.length / 2) + ' moves.' : { stalemate: 'Stalemate: no legal moves left.', fifty: 'Fifty moves without a capture or pawn move.', repetition: 'The same position appeared three times.', material: 'Neither side has enough material to win.' }[st],
+      stats: ai ? [['Wins vs computer', VT.getBest('wins') || 0, true]] : [],
+      button: 'New game', onAction: menu,
+    });
+  }
+
+  function start(level) { token++; ai = level; s = E.create(); hist = []; last = null; sel = -1; busy = false; moves = E.legal(s); render(); }
+
+  function menu() {
+    VT.menu(ov, { eyebrow: 'Play free', title: 'Chess', sub: 'Full rules: castling, en passant, promotion and draws. You play white against the computer, or share the screen with a friend.',
+      options: [
+        { label: 'Computer · Easy', onAction: function () { start(1); } },
+        { label: 'Medium', onAction: function () { start(2); } },
+        { label: 'Hard', onAction: function () { start(3); } },
+        { label: '2 players', onAction: function () { start(0); } },
+      ] });
+  }
+
+  $('#undo').addEventListener('click', function () {
+    if (busy || !hist.length) return;
+    var h = hist.pop();
+    if (ai && !h.s.w && hist.length) h = hist.pop();
+    s = h.s; last = h.last; sel = -1; moves = E.legal(s); render();
+  });
+  $('#new').addEventListener('click', menu);
+  start(0);
+  menu();
+  if (VT.preview) setTimeout(function () {
+    ai = 0; [[52, 36], [12, 28], [62, 45], [1, 18], [61, 34], [5, 26], [60, 62], [6, 21]].forEach(function (p) { go(moves.filter(function (m) { return m.f === p[0] && m.t === p[1]; })[0]); });
+    sel = 45; render();
+  }, 60);
+  VT.ready();
+})();
+</script>
+</body>
+</html>

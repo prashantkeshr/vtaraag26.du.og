@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en" data-voltara-game data-vt-theme="paper">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Word Search — VOLTARA</title>
+<link rel="canonical" href="https://voltara.dhurta.com/games/word-search/" />
+<script src="../_shared/themes.js"></script>
+<link rel="stylesheet" href="../_shared/vt.css" />
+<style>
+  .play { display: flex; gap: 22px; align-items: center; justify-content: center; }
+  .board { position: relative; display: grid; grid-auto-rows: minmax(0, 1fr); grid-template-columns: repeat(var(--n), minmax(0, 1fr)); width: var(--size); height: var(--size); background: var(--panel); border: 1px solid var(--line2); border-radius: 10px; touch-action: none; cursor: crosshair; }
+  .board span { display: grid; place-items: center; font: 600 calc(var(--size) / var(--n) * .52) var(--display); position: relative; z-index: 1; pointer-events: none; }
+  .board svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .board line { stroke-linecap: round; opacity: .32; }
+  .words { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; font: 600 15px var(--mono); }
+  .words li.f { text-decoration: line-through; opacity: .45; }
+  @media (max-aspect-ratio: 1/1) { .play { flex-direction: column; gap: 14px; } .words { grid-template-columns: repeat(3, auto); gap: 5px 16px; font-size: 13px; } }
+</style>
+</head>
+<body>
+<div class="vt-app">
+  <div class="vt-hud">
+    <div class="vt-stat accent"><b>Theme</b><span id="theme">–</span></div>
+    <div class="vt-stat"><b>Found</b><span id="found">0/0</span></div>
+    <div class="vt-stat"><b>Time</b><span id="time">0:00</span></div>
+    <div class="vt-spacer"></div>
+    <button class="vt-btn vt-btn--sm" id="new">New</button>
+  </div>
+  <div class="vt-stage" id="stage"><div class="vt-center"><div class="play"><div class="board" id="board" role="application" aria-label="Word search grid. Drag across letters to select a word."></div><ul class="words" id="words" aria-label="Words to find"></ul></div></div><div class="vt-overlay" id="ov" hidden></div></div>
+</div>
+<script src="../_shared/vt.js"></script>
+<script>
+(function () {
+  var $ = VT.$, board = $('#board'), ov = $('#ov');
+  var SETS = {
+    Space: 'PLANET ORBIT COMET GALAXY ROCKET SATURN NEBULA ECLIPSE METEOR LUNAR SOLAR COSMOS JUPITER ASTRONAUT TELESCOPE VENUS',
+    Animals: 'TIGER ELEPHANT GIRAFFE DOLPHIN PENGUIN RABBIT LEOPARD KANGAROO OTTER FALCON ZEBRA CAMEL PANTHER SQUIRREL TURTLE WALRUS',
+    Food: 'MANGO PASTA CHEESE BUTTER ALMOND PEPPER GINGER WAFFLE TOMATO NOODLE CARROT YOGURT PANCAKE COCONUT BISCUIT SPINACH',
+    Travel: 'AIRPORT TICKET ISLAND JOURNEY PASSPORT HARBOR COMPASS LUGGAGE CAMPING HOTEL DESERT BRIDGE TRAIN MOUNTAIN SAFARI MUSEUM',
+    Music: 'GUITAR VIOLIN MELODY RHYTHM TRUMPET PIANO CONCERT TEMPO CHORUS HARMONY DRUMS OPERA CELLO FLUTE BALLAD LYRICS',
+    Science: 'ATOM ENERGY GRAVITY NEUTRON OXYGEN CARBON THEORY MAGNET FOSSIL ENZYME PROTON VOLTAGE CRYSTAL GENETICS MICROBE LASER',
+    Sports: 'CRICKET TENNIS SOCCER HOCKEY RUGBY ARCHERY SKATING CYCLING ROWING BOXING SURFING KARATE MARATHON REFEREE STADIUM TROPHY',
+    Weather: 'THUNDER BREEZE BLIZZARD RAINBOW TORNADO SUNSHINE HUMID MONSOON FROST CLOUDY DRIZZLE CYCLONE FORECAST LIGHTNING HAIL MIST',
+  };
+  var COL = ['--lime', '--violet', '--red', '--cyan', '--amber'], N = 10, size, g, words, found, secs = 0, live = false, theme, from = null, svg;
+  function fit() { var r = $('#stage').getBoundingClientRect(), t = r.height > r.width; board.style.setProperty('--size', Math.floor(Math.min(r.width - (t ? 20 : 210), r.height - (t ? 170 : 32), 720)) + 'px'); }
+  new ResizeObserver(fit).observe($('#stage')); fit();
+  function start(sz) {
+    size = sz; N = { small: 8, medium: 10, large: 13 }[sz]; var cnt = { small: 6, medium: 8, large: 12 }[sz], keys = Object.keys(SETS), prev = theme;
+    do { theme = keys[VT.randInt(0, keys.length - 1)]; } while (theme === prev);
+    var dirs = sz === 'small' ? [[1, 0], [0, 1], [1, 1]] : [[1, 0], [0, 1], [1, 1], [1, -1], [-1, 0], [0, -1], [-1, -1], [-1, 1]];
+    var pool = VT.shuffle(SETS[theme].split(' ').filter(function (w) { return w.length <= N; }));
+    g = []; for (var i = 0; i < N * N; i++) g.push(''); words = [];
+    pool.forEach(function (w) {
+      if (words.length >= cnt) return;
+      for (var t = 0; t < 120; t++) {
+        var d = dirs[VT.randInt(0, dirs.length - 1)], x = VT.randInt(0, N - 1), y = VT.randInt(0, N - 1), ex = x + d[0] * (w.length - 1), ey = y + d[1] * (w.length - 1);
+        if (ex < 0 || ey < 0 || ex >= N || ey >= N) continue;
+        for (var k = 0, ok = true; k < w.length; k++) { var q = g[(y + d[1] * k) * N + x + d[0] * k]; if (q && q !== w[k]) { ok = false; break; } }
+        if (!ok) continue;
+        for (k = 0; k < w.length; k++) g[(y + d[1] * k) * N + x + d[0] * k] = w[k];
+        words.push({ w: w, a: [x, y], b: [ex, ey] }); break;
+      }
+    });
+    words.sort(function (a, b) { return a.w < b.w ? -1 : 1; });
+    g = g.map(function (c) { return c || 'ABCDEFGHIJKLMNOPRSTUVWY'[VT.randInt(0, 22)]; });
+    found = 0; secs = 0; live = true; from = null;
+    board.style.setProperty('--n', N); board.innerHTML = '<svg viewBox="0 0 ' + N + ' ' + N + '" aria-hidden="true"></svg>' + g.map(function (c) { return '<span>' + c + '</span>'; }).join(''); svg = board.firstChild;
+    $('#words').innerHTML = words.map(function (w) { return '<li>' + w.w + '</li>'; }).join(''); hud();
+  }
+  function line(a, b, col, cls) { var l = document.createElementNS('http://www.w3.org/2000/svg', 'line'); l.setAttribute('x1', a[0] + 0.5); l.setAttribute('y1', a[1] + 0.5); l.setAttribute('x2', b[0] + 0.5 + (a[0] === b[0] && a[1] === b[1] ? 0.001 : 0)); l.setAttribute('y2', b[1] + 0.5); l.setAttribute('stroke-width', 0.74); l.style.stroke = 'var(' + col + ')'; if (cls) l.id = cls; svg.appendChild(l); }
+  function clock(s) { return (s / 60 | 0) + ':' + ('0' + s % 60).slice(-2); }
+  function hud() { $('#theme').textContent = theme; $('#found').textContent = found + '/' + words.length; $('#time').textContent = clock(secs); }
+  function at(e) { var r = board.getBoundingClientRect(); return [VT.clamp(Math.floor((e.clientX - r.left) / r.width * N), 0, N - 1), VT.clamp(Math.floor((e.clientY - r.top) / r.height * N), 0, N - 1)]; }
+  /** Snaps the drag end to the nearest of the eight directions. */
+  function snap(a, b) { var dx = b[0] - a[0], dy = b[1] - a[1], n = Math.max(Math.abs(dx), Math.abs(dy)); if (!n) return a; var k = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * Math.PI / 4, ux = Math.round(Math.cos(k)), uy = Math.round(Math.sin(k)); while (n && (a[0] + ux * n < 0 || a[0] + ux * n >= N || a[1] + uy * n < 0 || a[1] + uy * n >= N)) n--; return [a[0] + ux * n, a[1] + uy * n]; }
+  function clear() { var l = document.getElementById('cur'); if (l) l.remove(); }
+  function eq(p, q) { return p[0] === q[0] && p[1] === q[1]; }
+  board.addEventListener('pointerdown', function (e) { if (!live || !ov.hidden) return; from = at(e); board.setPointerCapture(e.pointerId); clear(); line(from, from, '--muted', 'cur'); });
+  board.addEventListener('pointermove', function (e) { if (!from) return; clear(); line(from, snap(from, at(e)), '--muted', 'cur'); });
+  board.addEventListener('pointercancel', function () { from = null; clear(); });
+  board.addEventListener('pointerup', function (e) {
+    if (!from) return; var a = from, b = snap(a, at(e)); from = null; clear();
+    words.forEach(function (w, i) { if (w.f || !((eq(w.a, a) && eq(w.b, b)) || (eq(w.a, b) && eq(w.b, a)))) return; w.f = true; line(w.a, w.b, COL[found % 5]); found++; $('#words').children[i].className = 'f'; VT.beep(480 + found * 40, 0.12, 'triangle', 0.08); hud(); });
+    if (found === words.length && live) { live = false; var r = VT.submit(secs, { key: size, lowerIsBetter: true }); setTimeout(function () { VT.overlay(ov, { eyebrow: r.isNew && !r.first ? 'New best time' : theme + ' complete', title: clock(secs), stats: [['Words', words.length], ['Best', clock(r.best), true]], button: 'Next puzzle', onAction: function () { VT.hide(ov); start(size); }, secondary: { label: 'Change size', onAction: menu } }); }, 500); }
+  });
+  setInterval(function () { if (live && ov.hidden && !document.hidden) { secs++; hud(); } }, 1000);
+  function menu() { VT.menu(ov, { eyebrow: 'Play free', title: 'Word Search', sub: 'Drag across the letters to find every hidden word. A new themed grid is generated each time.', options: [{ label: 'Small 8×8', onAction: function () { start('small'); } }, { label: 'Medium 10×10', onAction: function () { start('medium'); } }, { label: 'Large 13×13', onAction: function () { start('large'); } }] }); }
+  $('#new').addEventListener('click', menu);
+  start('medium'); live = false; menu();
+  if (VT.preview) setTimeout(function () { start('medium'); words.slice(0, 4).forEach(function (w, i) { line(w.a, w.b, COL[i]); $('#words').children[i].className = 'f'; }); found = 4; secs = 47; hud(); }, 60);
+  VT.ready();
+})();
+</script>
+</body>
+</html>

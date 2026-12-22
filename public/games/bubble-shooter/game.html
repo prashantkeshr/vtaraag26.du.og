@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en" data-voltara-game data-vt-theme="candy">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Bubble Shooter — VOLTARA</title>
+<link rel="canonical" href="https://voltara.dhurta.com/games/bubble-shooter/" />
+<script src="../_shared/themes.js"></script>
+<link rel="stylesheet" href="../_shared/vt.css" />
+</head>
+<body>
+<div class="vt-app">
+  <div class="vt-hud">
+    <div class="vt-stat accent"><b>Score</b><span id="score">0</span></div>
+    <div class="vt-stat"><b>Level</b><span id="level">1</span></div>
+    <div class="vt-stat"><b>Misses left</b><span id="miss">5</span></div>
+    <div class="vt-spacer"></div>
+    <div class="vt-stat"><b>Best</b><span id="best">–</span></div>
+  </div>
+  <div class="vt-stage"><canvas class="vt-canvas" id="c" aria-label="Bubble Shooter game area"></canvas><div class="vt-overlay" id="ov" hidden></div></div>
+</div>
+<script src="../_shared/vt.js"></script>
+<script>
+(function () {
+  // World units: bubble diameter 40; 11 columns, odd rows shifted by half a bubble.
+  var $ = VT.$, ov = $('#ov'), cv = $('#c'), loop = null, s = null, D = 40, C = 11, W = D * C + D / 2, H = 640, RH = D * 0.866, LIMIT = 13;
+  var view = VT.canvas(cv, function () { draw(); }), ctx = view.ctx;
+  var COL = ['#ff5c5c', '#3ee6ff', '#ffb547', '#8b7dff', '#c8ff2e'];
+  function tf() { var k = Math.min(view.w / (W + 12), view.h / (H + 8)); return [(view.w - W * k) / 2, (view.h - H * k) / 2, k]; }
+  function pos(r, c) { return [D / 2 + c * D + ((r + s.shift) % 2 ? D / 2 : 0), D / 2 + r * RH]; }
+  function nb(r, c) { var o = (r + s.shift) % 2; return [[r, c - 1], [r, c + 1], [r - 1, c - 1 + o], [r - 1, c + o], [r + 1, c - 1 + o], [r + 1, c + o]].filter(function (p) { return p[0] >= 0 && p[1] >= 0 && p[1] < C; }); }
+  function get(r, c) { return s.g[r] ? s.g[r][c] : undefined; }
+  function kinds() { var k = {}; s.g.forEach(function (r) { r.forEach(function (v) { if (v != null) k[v] = 1; }); }); return Object.keys(k).map(Number); }
+  function pick() { var k = kinds(); return k.length ? k[VT.randInt(0, k.length - 1)] : 0; }
+  function newRow(n) { var r = []; for (var c = 0; c < C; c++) r.push(c && Math.random() < 0.45 ? r[c - 1] : VT.randInt(0, n - 1)); return r; }
+  function build() { s.shift = 0; s.g = []; var n = Math.min(5, 3 + (s.level >> 1)); for (var r = 0; r < Math.min(8, 4 + s.level); r++) s.g.push(newRow(n)); s.miss = 5; s.cur = pick(); s.nxt = pick(); s.fly = null; }
+  function reset() { s = { level: 1, score: 0, ang: -Math.PI / 2, parts: [], shift: 0 }; build(); hud(); }
+  function hud() { $('#score').textContent = VT.fmt(s.score); $('#level').textContent = s.level; $('#miss').textContent = s.miss; }
+  function shoot() { if (!s || s.fly || !loop.running) return; s.fly = { x: W / 2, y: H - 34, vx: Math.cos(s.ang) * 900, vy: Math.sin(s.ang) * 900, c: s.cur }; s.cur = s.nxt; s.nxt = pick(); VT.beep(360, 0.05, 'triangle', 0.06); }
+  function touch(f) { if (f.y < D / 2) return true; for (var r = 0; r < s.g.length; r++) for (var c = 0; c < C; c++) if (get(r, c) != null) { var p = pos(r, c); if (Math.hypot(p[0] - f.x, p[1] - f.y) < D * 0.87) return true; } return false; }
+  function settle(f) {
+    var best = null;
+    for (var r = 0; r <= s.g.length; r++) for (var c = 0; c < C; c++) { if (get(r, c) != null) continue; if (r && !nb(r, c).some(function (n) { return get(n[0], n[1]) != null; })) continue; var p = pos(r, c), d = Math.hypot(p[0] - f.x, p[1] - f.y); if (!best || d < best[2]) best = [r, c, d]; }
+    while (s.g.length <= best[0]) { var e = []; for (var i = 0; i < C; i++) e.push(null); s.g.push(e); }
+    s.g[best[0]][best[1]] = f.c;
+    var grp = flood(best[0], best[1], function (v) { return v === f.c; });
+    if (grp.length >= 3) {
+      grp.forEach(function (q) { burst(q, false); });
+      var safe = {}; for (c = 0; c < C; c++) if (get(0, c) != null) flood(0, c, function (v) { return v != null; }).forEach(function (q) { safe[q] = 1; });
+      var fall = []; s.g.forEach(function (row, r) { row.forEach(function (v, c) { if (v != null && !safe[[r, c]]) fall.push([r, c]); }); });
+      fall.forEach(function (q) { burst(q, true); });
+      s.score += grp.length * 10 + fall.length * 20; VT.beep(520 + Math.min(10, grp.length + fall.length) * 40, 0.14, 'triangle', 0.08);
+    } else if (--s.miss <= 0) { s.miss = 5; s.shift ^= 1; s.g.unshift(newRow(Math.max(3, kinds().length))); VT.beep(140, 0.15, 'sawtooth', 0.04); }
+    while (s.g.length && s.g[s.g.length - 1].every(function (v) { return v == null; })) s.g.pop();
+    if (!s.g.length) { s.level++; s.score += 500; build(); VT.beep(780, 0.3, 'triangle', 0.08); }
+    else { var k = kinds(); if (k.indexOf(s.cur) < 0) s.cur = pick(); if (k.indexOf(s.nxt) < 0) s.nxt = pick(); }
+    hud();
+    if (s.g.length > LIMIT) end();
+  }
+  function flood(r, c, ok) { var seen = {}, q = [[r, c]], o = []; seen[[r, c]] = 1; while (q.length) { var p = q.pop(); o.push(p); nb(p[0], p[1]).forEach(function (n) { if (!seen[n] && get(n[0], n[1]) !== undefined && ok(get(n[0], n[1]))) { seen[n] = 1; q.push(n); } }); } return o; }
+  function burst(q, fall) { var p = pos(q[0], q[1]); s.parts.push({ x: p[0], y: p[1], c: s.g[q[0]][q[1]], t: fall ? 0.9 : 0.25, m: fall ? 0.9 : 0.25, vy: 0, vx: fall ? VT.rand(-40, 40) : 0, fall: fall }); s.g[q[0]][q[1]] = null; }
+  function update(dt) {
+    if (VT.keys.has('ArrowLeft') || VT.keys.has('KeyA')) s.ang -= dt * 1.4; if (VT.keys.has('ArrowRight') || VT.keys.has('KeyD')) s.ang += dt * 1.4;
+    s.ang = VT.clamp(s.ang, -Math.PI + 0.16, -0.16);
+    if (VT.preview && !s.fly && (s.n = (s.n || 0) + 1) < 8) { s.ang = VT.rand(-2.4, -0.8); shoot(); }
+    if (s.fly) {
+      var f = s.fly, n = Math.ceil(900 * dt / 8);
+      for (var i = 0; i < n; i++) { f.x += f.vx * dt / n; f.y += f.vy * dt / n; if (f.x < D / 2) { f.x = D / 2; f.vx = Math.abs(f.vx); } if (f.x > W - D / 2) { f.x = W - D / 2; f.vx = -Math.abs(f.vx); } if (touch(f)) { s.fly = null; settle(f); break; } }
+    }
+    s.parts.forEach(function (p) { p.t -= dt; if (p.fall) { p.vy += 1500 * dt; p.y += p.vy * dt; p.x += p.vx * dt; } }); s.parts = s.parts.filter(function (p) { return p.t > 0; });
+  }
+  function bub(x, y, c, r) {
+    ctx.fillStyle = COL[c]; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+    // A small mark per colour, so matching never depends on colour vision.
+    ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = r * 0.16; var k = r * 0.34; ctx.beginPath();
+    if (c === 0) ctx.arc(x, y, k * 0.8, 0, 7); else if (c === 1) { ctx.moveTo(x - k, y); ctx.lineTo(x + k, y); } else if (c === 2) { ctx.moveTo(x, y - k); ctx.lineTo(x + k, y + k * 0.8); ctx.lineTo(x - k, y + k * 0.8); ctx.closePath(); } else if (c === 3) ctx.rect(x - k * 0.75, y - k * 0.75, k * 1.5, k * 1.5); else { ctx.moveTo(x - k * 0.8, y - k * 0.8); ctx.lineTo(x + k * 0.8, y + k * 0.8); ctx.moveTo(x + k * 0.8, y - k * 0.8); ctx.lineTo(x - k * 0.8, y + k * 0.8); }
+    ctx.stroke();
+  }
+  function draw() {
+    ctx.fillStyle = '#07080a'; ctx.fillRect(0, 0, view.w, view.h);
+    var t = tf(); ctx.save(); ctx.translate(t[0], t[1]); ctx.scale(t[2], t[2]);
+    ctx.fillStyle = '#111315'; ctx.fillRect(0, 0, W, H); ctx.strokeStyle = '#353b42'; ctx.lineWidth = 2; ctx.strokeRect(-1, -1, W + 2, H + 2);
+    if (s) {
+      var ly = D + (LIMIT - 1) * RH + 4; ctx.strokeStyle = '#ff5c5c'; ctx.setLineDash([6, 8]); ctx.beginPath(); ctx.moveTo(0, ly); ctx.lineTo(W, ly); ctx.stroke(); ctx.setLineDash([]);
+      s.g.forEach(function (row, r) { row.forEach(function (v, c) { if (v != null) { var p = pos(r, c); bub(p[0], p[1], v, D / 2 - 1.5); } }); });
+      if (!s.fly) { var x = W / 2, y = H - 34, vx = Math.cos(s.ang), vy = Math.sin(s.ang); ctx.fillStyle = '#8d959e'; for (var i = 1; i < 60; i++) { x += vx * 9; y += vy * 9; if (x < D / 2) { x = D - x; vx = -vx; } if (x > W - D / 2) { x = 2 * W - D - x; vx = -vx; } if (touch({ x: x, y: y })) break; if (i > 3 && i % 3 === 0) { ctx.beginPath(); ctx.arc(x, y, 2.6, 0, 7); ctx.fill(); } } }
+      s.parts.forEach(function (p) { ctx.globalAlpha = Math.min(1, p.t / p.m * 1.5); bub(p.x, p.y, p.c, (D / 2 - 1.5) * (p.fall ? 1 : 1 + (1 - p.t / p.m) * 0.4)); }); ctx.globalAlpha = 1;
+      if (s.fly) bub(s.fly.x, s.fly.y, s.fly.c, D / 2 - 1.5);
+      bub(W / 2, H - 34, s.cur, D / 2); bub(W / 2 - 62, H - 24, s.nxt, D / 3.2);
+      ctx.fillStyle = '#8d959e'; ctx.font = '600 12px sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillText('Next', W / 2 - 82, H - 24);
+    }
+    ctx.restore();
+  }
+  loop = VT.loop(update, draw);
+  function aim(e) { var r = cv.getBoundingClientRect(), t = tf(), x = (e.clientX - r.left - t[0]) / t[2] - W / 2, y = (e.clientY - r.top - t[1]) / t[2] - (H - 34); if (s && y < 0) s.ang = VT.clamp(Math.atan2(y, x), -Math.PI + 0.16, -0.16); return y; }
+  cv.addEventListener('pointermove', aim); cv.addEventListener('pointerdown', aim); cv.addEventListener('pointerup', function (e) { if (aim(e) < 0) shoot(); });
+  function best() { var b = VT.getBest(); $('#best').textContent = b === null ? '–' : VT.fmt(b); }
+  function end() { loop.stop(); draw(); var r = VT.submit(s.score); best(); VT.overlay(ov, { eyebrow: r.isNew && !r.first ? 'New best' : 'Line crossed', title: VT.fmt(s.score), stats: [['Level', s.level], ['Best', VT.fmt(r.best), true]], button: 'Play again', onAction: start, hint: 'Enter to restart' }); }
+  function start() { VT.hide(ov); reset(); loop.start(); }
+  window.addEventListener('keydown', function (e) { if (e.repeat || !ov.hidden) return; if (e.code === 'Space') shoot(); if (e.code === 'KeyP') pause(); });
+  function pause() { if (loop.running) { loop.stop(); VT.overlay(ov, { eyebrow: 'Paused', title: 'Bubble Shooter', button: 'Resume', onAction: function () { VT.hide(ov); loop.start(); } }); } }
+  VT.onPause(pause);
+  reset(); draw(); best();
+  VT.overlay(ov, { eyebrow: 'Play free', title: 'Bubble Shooter', sub: 'Match three or more bubbles to pop them. Cut a cluster loose and everything below it falls for double points. Five misses push a new row down.', button: 'Start', onAction: start, hint: 'Aim with mouse or finger · Release to shoot' });
+  VT.ready();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en" data-voltara-game data-vt-theme="synth">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Brick Breaker — VOLTARA</title>
+<link rel="canonical" href="https://voltara.dhurta.com/games/brick-breaker/" />
+<script src="../_shared/themes.js"></script>
+<link rel="stylesheet" href="../_shared/vt.css" />
+</head>
+<body>
+<div class="vt-app">
+  <div class="vt-hud">
+    <div class="vt-stat accent"><b>Score</b><span id="score">0</span></div>
+    <div class="vt-stat"><b>Level</b><span id="level">1</span></div>
+    <div class="vt-stat"><b>Lives</b><span id="lives">3</span></div>
+    <div class="vt-spacer"></div>
+    <div class="vt-stat"><b>Best</b><span id="best">–</span></div>
+  </div>
+  <div class="vt-stage"><canvas class="vt-canvas" id="c" aria-label="Brick Breaker game area"></canvas><div class="vt-overlay" id="ov" hidden></div></div>
+</div>
+<script src="../_shared/vt.js"></script>
+<script>
+(function () {
+  // World is 800 × 600 on wide screens, 480 × 720 on tall ones.
+  var $ = VT.$, ov = $('#ov'), cv = $('#c'), loop = null, s = null, W = 800, H = 600, aim = null;
+  var view = VT.canvas(cv, function () { draw(); }), ctx = view.ctx;
+  var COL = ['#ff5c5c', '#ffb547', '#c8ff2e', '#3ee6ff', '#8b7dff'];
+  var MAPS = [
+    ['##########', '##########', '##########', '##########', '##########'],
+    ['#.#.##.#.#', '##########', '.########.', '..######..', '...####...', '....##....'],
+    ['2222222222', '#........#', '#.######.#', '#.######.#', '#........#', '2222222222'],
+    ['#.#.#.#.#.', '.#.#.#.#.#', '#.#.#.#.#.', '.#.#.#.#.#', '#.#.#.#.#.', '.2.2.2.2.2'],
+    ['....22....', '...####...', '..##22##..', '.##2222##.', '..##22##..', '...####...', '....22....'],
+    ['2#2#22#2#2', '##########', '2........2', '#.222222.#', '#.######.#', '2........2', '##########'],
+  ];
+  function world() { var tall = view.h > view.w * 1.1; W = tall ? 480 : 800; H = tall ? 720 : 600; }
+  function sc() { return Math.min(view.w / W, view.h / H); }
+  function off() { var k = sc(); return [(view.w - W * k) / 2, (view.h - H * k) / 2, k]; }
+  function build(n) {
+    var m = MAPS[(n - 1) % MAPS.length], bw = (W - 40) / 10, bh = Math.min(24, bw * 0.42), o = [];
+    m.forEach(function (row, y) { row.split('').forEach(function (ch, x) { if (ch !== '.') o.push({ x: 20 + x * bw, y: 56 + y * (bh + 4), w: bw - 4, h: bh, c: y % 5, hp: ch === '2' || n > 6 && Math.random() < 0.2 ? 2 : 1 }); }); });
+    return o;
+  }
+  function ball(x, y, a, v) { return { x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 7, stuck: false }; }
+  function speed() { return Math.min(620, 340 + s.level * 22 + s.hits * 0.8); }
+  function serve() { var b = ball(s.px, H - 46, -Math.PI / 2, 1); b.stuck = true; s.balls = [b]; s.wide = 0; s.hits = 0; }
+  function reset() { world(); s = { level: 1, score: 0, lives: 3, px: W / 2, balls: [], bricks: build(1), drops: [], parts: [], wide: 0, combo: 0, hits: 0, over: false }; serve(); hud(); }
+  function pw() { return (W < 600 ? 84 : 112) * (s.wide > 0 ? 1.55 : 1); }
+  function launch() { if (!s || !loop.running) return; s.balls.forEach(function (b) { if (b.stuck) { b.stuck = false; var a = -Math.PI / 2 + VT.rand(-0.4, 0.4), v = speed(); b.vx = Math.cos(a) * v; b.vy = Math.sin(a) * v; VT.beep(440, 0.06, 'triangle', 0.06); } }); }
+  function hud() { $('#score').textContent = VT.fmt(s.score); $('#level').textContent = s.level; $('#lives').textContent = s.lives; }
+  function update(dt) {
+    var half, L = VT.keys.has('ArrowLeft') || VT.keys.has('KeyA'), R = VT.keys.has('ArrowRight') || VT.keys.has('KeyD');
+    if (s.wide > 0) s.wide -= dt; half = pw() / 2;
+    if (L !== R) { s.px += (R ? 1 : -1) * 640 * dt; aim = null; } else if (aim !== null) s.px += (aim - s.px) * Math.min(1, dt * 28);
+    if (VT.preview) { launch(); s.px = s.balls[0].x + Math.sin(s.score) * 30; }
+    s.px = VT.clamp(s.px, half, W - half);
+    var py = H - 34;
+    s.balls.forEach(function (b) {
+      if (b.stuck) { b.x = s.px; b.y = py - 13; return; }
+      var n = Math.ceil(Math.hypot(b.vx, b.vy) * dt / 5);
+      for (var k = 0; k < n; k++) {
+        b.x += b.vx * dt / n; b.y += b.vy * dt / n;
+        if (b.x < b.r) { b.x = b.r; b.vx = Math.abs(b.vx); } if (b.x > W - b.r) { b.x = W - b.r; b.vx = -Math.abs(b.vx); }
+        if (b.y < b.r) { b.y = b.r; b.vy = Math.abs(b.vy); }
+        if (b.vy > 0 && b.y > py - b.r && b.y < py + 12 && Math.abs(b.x - s.px) < half + b.r) {
+          var a = -Math.PI / 2 + VT.clamp((b.x - s.px) / half, -1, 1) * 1.05, v = speed(); b.vx = Math.cos(a) * v; b.vy = Math.sin(a) * v; b.y = py - b.r; s.combo = 0; VT.beep(260, 0.04, 'triangle', 0.06);
+        }
+        for (var i = 0; i < s.bricks.length; i++) {
+          var q = s.bricks[i], cx = VT.clamp(b.x, q.x, q.x + q.w), cy = VT.clamp(b.y, q.y, q.y + q.h), dx = b.x - cx, dy = b.y - cy;
+          if (dx * dx + dy * dy > b.r * b.r) continue;
+          if (Math.abs(dx) > Math.abs(dy)) b.vx = Math.abs(b.vx) * (dx > 0 ? 1 : -1); else b.vy = Math.abs(b.vy) * (dy > 0 || (!dy && b.vy < 0) ? 1 : -1);
+          smash(q, i); break;
+        }
+      }
+    });
+    s.balls = s.balls.filter(function (b) { return b.y < H + 20; });
+    s.drops.forEach(function (d) { d.y += 150 * dt; if (d.y > py - 10 && d.y < py + 16 && Math.abs(d.x - s.px) < half + 12) { d.got = true; power(d.k); } });
+    s.drops = s.drops.filter(function (d) { return !d.got && d.y < H + 20; });
+    s.parts.forEach(function (p) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 500 * dt; p.t -= dt; }); s.parts = s.parts.filter(function (p) { return p.t > 0; });
+    if (!s.bricks.length) { s.level++; s.score += 250; s.bricks = build(s.level); s.drops = []; serve(); hud(); VT.beep(780, 0.25, 'triangle', 0.08); }
+    else if (!s.balls.length) { s.lives--; hud(); VT.beep(130, 0.3, 'sawtooth', 0.05); if (s.lives <= 0) end(); else serve(); }
+  }
+  function smash(q, i) {
+    s.combo++; s.hits++; s.score += 10 * Math.min(8, s.combo); VT.beep(420 + Math.min(12, s.combo) * 45, 0.05, 'square', 0.03);
+    if (--q.hp > 0) return hud();
+    s.bricks.splice(i, 1);
+    if (!VT.reducedMotion) for (var k = 0; k < 7; k++) s.parts.push({ x: q.x + Math.random() * q.w, y: q.y + q.h / 2, vx: VT.rand(-130, 130), vy: VT.rand(-160, 40), t: VT.rand(0.25, 0.55), c: COL[q.c] });
+    if (Math.random() < 0.13) s.drops.push({ x: q.x + q.w / 2, y: q.y, k: ['multi', 'wide', 'life'][Math.random() < 0.08 ? 2 : Math.random() < 0.5 ? 0 : 1] });
+    hud();
+  }
+  function power(k) {
+    VT.beep(880, 0.14, 'triangle', 0.08);
+    if (k === 'wide') s.wide = 12; else if (k === 'life') s.lives++; else { var add = []; s.balls.slice(0, 4).forEach(function (b) { if (b.stuck) return; var a = Math.atan2(b.vy, b.vx), v = speed(); add.push(ball(b.x, b.y, a + 0.4, v), ball(b.x, b.y, a - 0.4, v)); }); s.balls = s.balls.concat(add); }
+    hud();
+  }
+  function rr(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fill(); }
+  function draw() {
+    ctx.fillStyle = '#07080a'; ctx.fillRect(0, 0, view.w, view.h);
+    var o = off(); ctx.save(); ctx.translate(o[0], o[1]); ctx.scale(o[2], o[2]);
+    ctx.fillStyle = '#0d0f11'; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = '#25292e'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(1, H); ctx.lineTo(1, 1); ctx.lineTo(W - 1, 1); ctx.lineTo(W - 1, H); ctx.stroke();
+    if (s) {
+      s.bricks.forEach(function (q) { ctx.fillStyle = COL[q.c]; rr(q.x, q.y, q.w, q.h, 4); ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fillRect(q.x + 4, q.y + 3, q.w - 8, 3); if (q.hp > 1) { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.roundRect(q.x + 2, q.y + 2, q.w - 4, q.h - 4, 3); ctx.stroke(); } });
+      s.parts.forEach(function (p) { ctx.globalAlpha = Math.min(1, p.t * 3); ctx.fillStyle = p.c; ctx.fillRect(p.x - 3, p.y - 3, 6, 6); }); ctx.globalAlpha = 1;
+      s.drops.forEach(function (d) { ctx.fillStyle = d.k === 'life' ? '#ff5c5c' : d.k === 'wide' ? '#3ee6ff' : '#ffb547'; rr(d.x - 15, d.y - 9, 30, 18, 9); ctx.fillStyle = '#0a0b0c'; ctx.font = '700 12px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(d.k === 'life' ? '+1' : d.k === 'wide' ? '↔' : '×3', d.x, d.y + 1); });
+      ctx.fillStyle = '#c8ff2e'; rr(s.px - pw() / 2, H - 34, pw(), 13, 6.5);
+      ctx.fillStyle = '#ffffff'; s.balls.forEach(function (b) { ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, 7); ctx.fill(); });
+    }
+    ctx.restore();
+  }
+  loop = VT.loop(update, draw);
+  function best() { var b = VT.getBest(); $('#best').textContent = b === null ? '–' : VT.fmt(b); }
+  function end() { loop.stop(); var r = VT.submit(s.score); best(); VT.overlay(ov, { eyebrow: r.isNew && !r.first ? 'New best' : 'Game over', title: VT.fmt(s.score), stats: [['Level', s.level], ['Best', VT.fmt(r.best), true]], button: 'Play again', onAction: start, hint: 'Space to restart' }); }
+  function start() { VT.hide(ov); aim = null; reset(); loop.start(); }
+  function px(e) { var r = cv.getBoundingClientRect(), o = off(); return (e.clientX - r.left - o[0]) / o[2]; }
+  cv.addEventListener('pointermove', function (e) { aim = px(e); });
+  cv.addEventListener('pointerdown', function (e) { aim = px(e); if (e.pointerType === 'mouse') launch(); });
+  cv.addEventListener('pointerup', function (e) { if (e.pointerType !== 'mouse') launch(); });
+  window.addEventListener('keydown', function (e) { if (e.repeat) return; if (e.code === 'Space') { if (!ov.hidden) { var b = ov.querySelector('[data-act="main"]'); if (b) { e.preventDefault(); b.click(); } } else launch(); } if (e.code === 'KeyP') pause(); });
+  function pause() { if (loop.running) { loop.stop(); VT.overlay(ov, { eyebrow: 'Paused', title: 'Brick Breaker', button: 'Resume', onAction: function () { VT.hide(ov); loop.start(); } }); } }
+  VT.onPause(pause);
+  reset(); draw(); best();
+  VT.overlay(ov, { eyebrow: 'Play free', title: 'Brick Breaker', sub: 'Clear every brick. Chain hits without touching the paddle to multiply your score. Catch capsules for extra balls and a wider paddle.', button: 'Start', onAction: start, hint: 'Mouse · Touch · Arrows + Space' });
+  VT.ready();
+})();
+</script>
+</body>
+</html>

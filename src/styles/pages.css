@@ -403,3 +403,89 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+
+/* ───────────── Tips, questions, collections ───────────── */
+.meta__tips {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 8px;
+}
+.meta__tips li::marker {
+  color: var(--accent-ink);
+}
+.faq {
+  display: grid;
+  gap: 18px;
+  max-width: 68ch;
+}
+.faq h3 {
+  font-size: 16px;
+  letter-spacing: -0.01em;
+}
+.faq p {
+  margin-top: 6px;
+  color: var(--text-muted);
+}
+.list-grid {
+  display: grid;
+  gap: clamp(10px, 1.2vw, 16px);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+}
+.list-card {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  transition: border-color var(--transition), background var(--transition);
+}
+.list-card:hover {
+  border-color: var(--accent);
+  background: var(--surface-elevated);
+}
+.list-card__title {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 600;
+}
+.list-card__desc {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.more-lists {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 48px;
+}
+.more-lists h2 {
+  width: 100%;
+  font-size: 18px;
+}
+.footer__links--site {
+  grid-column: 1 / -1;
+}
+/* Pre-built page text, shown for the moment before the app starts. */
+.prerender nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-bottom: 32px;
+  font-size: 13px;
+}
+.prerender h2,
+.prerender h3 {
+  color: var(--text);
+  margin: 24px 0 8px;
+}
+.prerender a {
+  color: var(--accent-ink);
+}
+.prerender img {
+  height: auto;
+  margin: 16px 0;
+}

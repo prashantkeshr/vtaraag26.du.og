@@ -7,6 +7,7 @@ import { useLocalState } from '../hooks/useLocalState';
 import { SEARCH_SUGGESTIONS, searchGames } from '../lib/search';
 import { store } from '../lib/storage';
 import { GameArt } from './GameArt';
+import { gameUrl } from '../lib/routes';
 
 interface Props {
   autoFocus?: boolean;
@@ -64,7 +65,7 @@ export function SearchBar({ autoFocus, onDone, variant = 'header' }: Props) {
     const t = term.trim();
     if (!t) return;
     store.addSearch(t);
-    navigate(`/discover?q=${encodeURIComponent(t)}`);
+    navigate(`/discover/?q=${encodeURIComponent(t)}`);
     setQ('');
     inputRef.current?.blur();
     finish();
@@ -72,7 +73,7 @@ export function SearchBar({ autoFocus, onDone, variant = 'header' }: Props) {
 
   const goGame = (slug: string) => {
     if (q.trim()) store.addSearch(q);
-    navigate(`/games/${slug}`);
+    navigate(gameUrl(slug));
     setQ('');
     inputRef.current?.blur();
     finish();

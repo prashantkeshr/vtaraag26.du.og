@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en" data-voltara-game data-vt-theme="walnut">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Slide Puzzle — VOLTARA</title>
+<link rel="canonical" href="https://voltara.dhurta.com/games/slide-puzzle/" />
+<script src="../_shared/themes.js"></script>
+<link rel="stylesheet" href="../_shared/vt.css" />
+<style>
+  .board { position: relative; width: var(--size); height: var(--size); border-radius: 12px; background: var(--well); border: calc(var(--size) / 60) solid var(--line2); }
+  .t { position: absolute; left: 0; top: 0; width: calc(100% / var(--n)); height: calc(100% / var(--n)); padding: calc(var(--size) / 170); border: 0; background: none; transition: transform .11s ease-out; }
+  .t span { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 8px; background: var(--raise2); border: 1px solid var(--line2); font: 700 calc(var(--size) / var(--n) * .38) var(--display); }
+  .t:hover span { filter: brightness(1.08); } .t.ok span { background: var(--lime); color: var(--ink); border-color: var(--lime); }
+</style>
+</head>
+<body>
+<div class="vt-app">
+  <div class="vt-hud"><div class="vt-stat accent"><b>Moves</b><span id="moves">0</span></div><div class="vt-stat"><b>Time</b><span id="time">0:00</span></div><div class="vt-spacer"></div><div class="vt-stat"><b>Best</b><span id="best">–</span></div><button class="vt-btn vt-btn--sm" id="new">New</button></div>
+  <div class="vt-stage" id="stage"><div class="vt-center"><div class="board" id="board" role="group" aria-label="Sliding tiles"></div></div><div class="vt-overlay" id="ov" hidden></div></div>
+</div>
+<script src="../_shared/vt.js"></script>
+<script>
+(function () {
+  var $ = VT.$, board = $('#board'), ov = $('#ov'), n = 4, g, el, moves, secs, live = false;
+  function fit() { var r = $('#stage').getBoundingClientRect(); board.style.setProperty('--size', Math.floor(Math.min(r.width, r.height, 660) - 32) + 'px'); }
+  new ResizeObserver(fit).observe($('#stage')); fit();
+  function near(h) { var x = h % n, o = []; if (x) o.push(h - 1); if (x < n - 1) o.push(h + 1); if (h >= n) o.push(h - n); if (h < n * n - n) o.push(h + n); return o; }
+  function start(k) {
+    n = k; g = []; for (var i = 1; i < n * n; i++) g.push(i); g.push(0);
+    // Shuffling by legal moves guarantees the puzzle can be solved.
+    var h = n * n - 1, prev = -1; for (i = 0; i < n * n * 30; i++) { var o = near(h).filter(function (p) { return p !== prev; }), p = o[VT.randInt(0, o.length - 1)]; g[h] = g[p]; g[p] = 0; prev = h; h = p; }
+    board.innerHTML = ''; board.style.setProperty('--n', n); el = [];
+    for (i = 1; i < n * n; i++) (function (v) { var b = document.createElement('button'); b.className = 't'; b.innerHTML = '<span>' + v + '</span>'; b.addEventListener('click', function () { slide(g.indexOf(v)); }); board.appendChild(b); el[v] = b; })(i);
+    moves = 0; secs = 0; live = true; best(); render();
+  }
+  function render() { g.forEach(function (v, i) { if (!v) return; el[v].style.transform = 'translate(' + i % n * 100 + '%,' + (i / n | 0) * 100 + '%)'; el[v].classList.toggle('ok', v === i + 1); el[v].setAttribute('aria-label', 'Tile ' + v + ', row ' + ((i / n | 0) + 1) + ' column ' + (i % n + 1)); }); $('#moves').textContent = moves; $('#time').textContent = clock(secs); }
+  function slide(p) {
+    if (!live || !ov.hidden) return; var h = g.indexOf(0), same = (p / n | 0) === (h / n | 0), col = p % n === h % n; if (p === h || (!same && !col)) return VT.beep(150, 0.04, 'triangle', 0.04);
+    // Tapping a tile further along the row or column moves the whole run.
+    var d = same ? Math.sign(p - h) : Math.sign(p - h) * n; while (h !== p) { g[h] = g[h + d]; h += d; g[h] = 0; moves++; } VT.beep(260, 0.03, 'triangle', 0.06); render();
+    if (g.every(function (v, i) { return v === (i + 1) % (n * n); })) { live = false; var r = VT.submit(moves, { key: 'm' + n, lowerIsBetter: true }); best(); VT.beep(660, 0.25, 'triangle', 0.08); setTimeout(function () { VT.overlay(ov, { eyebrow: r.isNew && !r.first ? 'New best' : 'Solved', title: moves + ' moves', stats: [['Time', clock(secs)], ['Best', r.best, true]], button: 'Play again', onAction: function () { VT.hide(ov); start(n); }, secondary: { label: 'Change size', onAction: menu } }); }, 350); }
+  }
+  function clock(s) { return (s / 60 | 0) + ':' + ('0' + s % 60).slice(-2); }
+  function best() { var b = VT.getBest('m' + n); $('#best').textContent = b === null ? '–' : b + ' moves'; }
+  setInterval(function () { if (live && moves && ov.hidden && !document.hidden) { secs++; $('#time').textContent = clock(secs); } }, 1000);
+  function menu() { VT.menu(ov, { eyebrow: '15 puzzle', title: 'Slide Puzzle', sub: 'Slide the tiles into order, with the gap in the last corner. Tap a tile further away to push the whole row.', options: [{ label: '4×4 classic', onAction: function () { start(4); } }, { label: '3×3 easy', onAction: function () { start(3); } }, { label: '5×5 hard', onAction: function () { start(5); } }] }); }
+  window.addEventListener('keydown', function (e) { var d = { ArrowLeft: 1, ArrowRight: -1, ArrowUp: n, ArrowDown: -n }[e.key]; if (!d || !live) return; var h = g.indexOf(0), p = h + d; if (near(h).indexOf(p) !== -1) slide(p); });
+  $('#new').addEventListener('click', menu); start(4); menu();
+  if (VT.preview) setTimeout(function () { g = [1, 2, 3, 4, 5, 6, 7, 8, 9, 14, 10, 12, 13, 0, 11, 15]; moves = 63; secs = 48; render(); }, 60);
+  VT.ready();
+})();
+</script>
+</body>
+</html>

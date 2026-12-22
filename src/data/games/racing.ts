@@ -21,7 +21,7 @@ export const racingGames = [
     orientation: 'portrait',
     aspectRatio: 3 / 4,
     featured: true,
-    curatedRank: 3,
+    curatedRank: 21,
     releaseDate: '2026-09-15',
     art: { pattern: 'lanes', hue: 190 },
   }),

@@ -42,24 +42,25 @@ mkdirSync(OUT, { recursive: true });
 mkdirSync(TMP, { recursive: true });
 const slugs = readdirSync(join(ROOT, 'games')).filter((d) => d !== '_shared' && existsSync(join(ROOT, 'games', d, 'game.html')) && (!only.length || only.includes(d)));
 
-for (const slug of slugs) {
+async function capture(slug, worker) {
   const png = join(TMP, `${slug}.png`);
   rmSync(png, { force: true });
   // Async spawn: the static server above runs on this same event loop.
   await new Promise((done) => {
     const child = spawn(browser, [
-    '--headless=new', '--disable-gpu', '--hide-scrollbars', '--mute-audio', '--no-first-run',
-    `--user-data-dir=${join(TMP, 'profile')}`,
+    '--headless=new', '--disable-gpu', '--hide-scrollbars', '--mute-audio', '--no-first-run', '--enable-logging=stderr',
+    `--user-data-dir=${join(TMP, `profile-${worker}`)}`,
     `--window-size=${W},${H}`, '--virtual-time-budget=3500',
     `--screenshot=${png}`,
     `http://localhost:${PORT}/games/${slug}/game.html?preview=1`,
-  ], { stdio: 'ignore' });
+  ], { stdio: ['ignore', 'ignore', 'pipe'] });
+    child.stderr.on('data', (d) => String(d).split('\n').filter((l) => /CONSOLE.*(Uncaught|Error)/.test(l)).forEach((l) => console.log(`  ! ${slug}: ${l.trim()}`)));
     const kill = setTimeout(() => child.kill(), 60_000);
     child.on('exit', () => { clearTimeout(kill); done(); });
   });
   if (!existsSync(png)) {
     console.log(`✗ ${slug}: capture failed (SVG fallback will be used)`);
-    continue;
+    return;
   }
   const jpg = join(OUT, `${slug}.jpg`);
   const ps = `
@@ -79,4 +80,7 @@ $g.Dispose(); $dst.Dispose(); $src.Dispose()`;
   else console.log(`✓ ${slug} → images/games/${slug}.jpg (${Math.round(statSync(jpg).size / 1024)} KB)`);
 }
 
+// A few browsers side by side, each with its own profile.
+const queue = [...slugs];
+await Promise.all([0, 1, 2, 3].map(async (w) => { while (queue.length) await capture(queue.shift(), w); }));
 server.close();

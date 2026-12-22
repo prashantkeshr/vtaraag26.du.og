@@ -1,6 +1,7 @@
 import type { CategoryId, Game } from '../../types/game';
 import { actionGames } from './action';
 import { arcadeGames } from './arcade';
+import { classicGames } from './classics';
 import { boardGames, casualGames, educationalGames, sportsGames, strategyGames } from './more';
 import { puzzleGames } from './puzzle';
 import { racingGames } from './racing';
@@ -10,6 +11,7 @@ import { racingGames } from './racing';
  * module — no page or component changes are needed.
  */
 export const games: Game[] = [
+  ...classicGames,
   ...arcadeGames,
   ...actionGames,
   ...puzzleGames,

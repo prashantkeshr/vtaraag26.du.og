@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en" data-voltara-game data-vt-theme="ocean">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Typing Sprint — VOLTARA</title>
+<link rel="canonical" href="https://voltara.dhurta.com/games/typing-sprint/" />
+<script src="../_shared/themes.js"></script>
+<link rel="stylesheet" href="../_shared/vt.css" />
+<style>
+  .wrap { width: min(880px, 100%); display: grid; gap: 22px; }
+  .text { font: 500 clamp(20px, 3.4vw, 32px)/1.6 var(--mono); height: 4.8em; overflow: hidden; color: var(--dim); position: relative; cursor: text; }
+  .text .in { transition: transform .15s; }
+  .text span.ok { color: var(--text); } .text span.no { color: var(--red); text-decoration: underline; } .text span.cur { box-shadow: -2px 0 0 var(--lime); }
+  .bar { height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; } .bar i { display: block; height: 100%; background: var(--lime); transform-origin: left; }
+  #in { position: absolute; opacity: 0; width: 1px; height: 1px; border: 0; padding: 0; font-size: 16px; }
+</style>
+</head>
+<body>
+<div class="vt-app">
+  <div class="vt-hud">
+    <div class="vt-stat accent"><b>WPM</b><span id="wpm">0</span></div>
+    <div class="vt-stat"><b>Accuracy</b><span id="acc">100%</span></div>
+    <div class="vt-stat"><b>Time</b><span id="time">60</span></div>
+    <div class="vt-spacer"></div>
+    <div class="vt-stat"><b>Best</b><span id="best">–</span></div>
+    <button class="vt-btn vt-btn--sm" id="new">Restart</button>
+  </div>
+  <div class="vt-stage"><div class="vt-center"><div class="wrap"><div class="bar"><i id="bar"></i></div><div class="text" id="text"><div class="in" id="inner"></div></div><input id="in" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Type the words shown" /><div class="vt-msg" id="msg"></div></div></div><div class="vt-overlay" id="ov" hidden></div></div>
+</div>
+<script src="../_shared/vt.js"></script>
+<script>
+(function () {
+  var $ = VT.$, inp = $('#in'), inner = $('#inner'), ov = $('#ov');
+  var EASY = 'the and you that was for are with his they one have this from had hot but some what there we can out other were all your when up use word how said an each she which do their time if will way about many then them would write like so these her long make thing see him two has look more day could go come did my sound no most number who over know water than call first people may down side been now find any new work part take get place made live where after back little only round man year came show every good me give our under name very through just form much great think say help low line before turn cause same mean differ move right boy old too does tell sentence set three want air well also play small end put home read hand port large spell add even land here must big high such follow act why ask men change went light kind off need house picture try us again animal point mother world near build self earth father'.split(' ');
+  var HARD = 'algorithm balance calendar dangerous electric favourite government horizon immediate journey knowledge language mountain necessary opposite particular question remember separate temperature universe vegetable whisper yesterday abundant brilliant challenge delicate enormous frequent generous hesitate imagine judgement keyboard landscape magnificent negotiate obstacle persuade quarter reliable strategy threshold umbrella valuable wilderness architecture beautiful complicated determine environment foundation geography happiness independent laboratory mechanical neighbour opportunity performance responsible signature technology understand vocabulary'.split(' ');
+  var len = 60, hard = false, chars, text, i, ok, bad, t, live, left, tick = 0, spans;
+  function start(l, h) {
+    len = l; hard = h; clearInterval(tick); text = []; var src = h ? HARD : EASY, last = '';
+    while (text.length < l * 4) { var w = src[VT.randInt(0, src.length - 1)]; if (w !== last) text.push(last = w); }
+    text = text.join(' '); inner.innerHTML = ''; spans = [];
+    text.split(' ').forEach(function (w, k, a) { var b = document.createElement('span'); b.style.whiteSpace = 'nowrap'; (w + (k < a.length - 1 ? ' ' : '')).split('').forEach(function (c) { var s = document.createElement('span'); s.textContent = c; b.appendChild(s); spans.push(s); }); inner.appendChild(b); inner.appendChild(document.createElement('wbr')); });
+    i = 0; ok = 0; bad = 0; left = l; live = false; t = 0; inp.value = ''; inner.style.transform = ''; spans[0].className = 'cur'; hud(); best(); $('#msg').textContent = 'Start typing. The clock starts on your first key.'; inp.focus({ preventScroll: true });
+  }
+  function key() { return (hard ? 'hard' : 'easy') + len; }
+  function best() { var b = VT.getBest(key()); $('#best').textContent = b === null ? '–' : b + ' wpm'; }
+  function good() { var n = 0; for (var k = 0; k < i; k++) if (spans[k].className === 'ok') n++; return n; }
+  function wpm() { var e = live ? (Date.now() - t) / 1000 : len - left; return e > 0.8 ? Math.round(good() / 5 / (e / 60)) : 0; }
+  function hud() { $('#wpm').textContent = wpm(); $('#acc').textContent = (ok + bad ? Math.round(100 * ok / (ok + bad)) : 100) + '%'; $('#time').textContent = Math.ceil(left); $('#bar').style.transform = 'scaleX(' + left / len + ')'; }
+  function type(c) {
+    if (i >= spans.length) return;
+    if (!live) { live = true; t = Date.now(); $('#msg').textContent = ''; tick = setInterval(function () { left = Math.max(0, len - (Date.now() - t) / 1000); hud(); if (!left) end(); }, 100); }
+    var y = c === text[i]; if (y) ok++; else { bad++; VT.beep(160, 0.05, 'sawtooth', 0.03); }
+    spans[i].className = y ? 'ok' : 'no'; i++; if (spans[i]) { spans[i].className = 'cur'; scroll(); }
+  }
+  function back() { if (!i || !live) return; if (spans[i]) spans[i].className = ''; i--; spans[i].className = 'cur'; scroll(); }
+  function scroll() { var top = spans[i].getBoundingClientRect().top - inner.getBoundingClientRect().top, lh = $('#text').clientHeight / 3; inner.style.transform = 'translateY(' + -Math.max(0, Math.round(top / lh) - 1) * lh + 'px)'; }
+  function end() {
+    clearInterval(tick); var w = wpm(), a = ok + bad ? Math.round(100 * ok / (ok + bad)) : 0; live = false; left = 0; inp.blur();
+    var r = VT.submit(w, { key: key() }); best(); VT.beep(520, 0.25, 'triangle', 0.08);
+    VT.overlay(ov, { eyebrow: r.isNew && !r.first ? 'New best' : 'Time', title: w + ' WPM', stats: [['Accuracy', a + '%'], ['Characters', good()], ['Best', r.best, true]], button: 'Try again', onAction: function () { VT.hide(ov); start(len, hard); }, secondary: { label: 'Change test', onAction: menu } });
+  }
+  inp.addEventListener('beforeinput', function (e) { e.preventDefault(); if (!ov.hidden || (live && !left)) return; if (/^delete/.test(e.inputType)) return back(); (e.data || '').toLowerCase().split('').forEach(type); });
+  // Mobile keyboards that ignore preventDefault still land here.
+  inp.addEventListener('input', function () { inp.value = ''; });
+  $('.vt-stage').addEventListener('click', function () { if (ov.hidden) inp.focus({ preventScroll: true }); });
+  $('#new').addEventListener('click', menu);
+  function menu() { clearInterval(tick); VT.menu(ov, { eyebrow: 'Typing test', title: 'Typing Sprint', sub: 'Type the words as fast and as accurately as you can. Your speed counts correct characters only.', options: [{ label: '60 seconds', onAction: function () { start(60, false); } }, { label: '30 seconds', onAction: function () { start(30, false); } }, { label: '60s · Long words', onAction: function () { start(60, true); } }] }); }
+  start(60, false); menu();
+  if (VT.preview) setTimeout(function () { start(60, false); for (var k = 0; k < 62; k++) type(k === 23 ? '#' : text[k]); clearInterval(tick); $('#msg').textContent = ''; $('#wpm').textContent = 72; $('#time').textContent = 34; $('#bar').style.transform = 'scaleX(.57)'; }, 90);
+  VT.ready();
+})();
+</script>
+</body>
+</html>

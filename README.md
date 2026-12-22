@@ -4,11 +4,12 @@
 
 - React 18 + TypeScript + Vite, React Router, Lucide icons, plain CSS design tokens
 - No backend, no database, no accounts. Favorites, history, preferences and reports live in `localStorage` / IndexedDB
-- 17 playable **VOLTARA Originals** (vanilla HTML5, zero dependencies), plus a scalable catalog of upcoming titles
+- 36 playable **VOLTARA Originals** (vanilla HTML5, zero dependencies), plus a scalable catalog of upcoming titles
 - Every game card shows a real gameplay screenshot (`npm run thumbs` regenerates them with headless Chrome); procedural SVG art is the automatic fallback
 - Universal game player with Focus Mode, Fullscreen API, reload, external fallback, failure detection and problem reports
 - PWA: installable, offline app shell, Originals cached for offline play
-- Static SEO: every route and every game gets its own pre-generated `index.html` with unique title, description, Open Graph and JSON-LD
+- Static SEO: every route is a pre-built page with its own title, description, canonical, JSON-LD, readable text and internal links. `npm run check:seo` audits the build
+- 8 colour themes for every game, chosen from the button in the game's top bar
 
 ## Run
 
@@ -36,7 +37,8 @@ npm run preview    # serve dist/ locally (service worker active)
 | --- | --- |
 | `VITE_SITE_URL` | Absolute origin, set in `.env.production` to `https://voltara.dhurta.com`. Enables canonical URLs, `og:url`, `sitemap.xml` |
 | `VITE_BASE` | Base path for sub-directory hosting |
-| `VITE_ADS_MODE` | `placeholder` (default), `off`, or `provider` |
+| `VITE_ADS_MODE` | `off` in `.env.production` until a provider is connected; `placeholder` previews the layout, `provider` enables ads |
+| `VITE_GOOGLE_VERIFICATION` | Google Search Console token (HTML tag method) |
 | `VITE_REPORT_ENDPOINT` | If set, problem reports are also POSTed here as JSON |
 | `VITE_CONTACT_EMAIL` | Shown on the Contact page |
 
@@ -77,11 +79,21 @@ public/
 
 ### Adding a game
 
-1. **VOLTARA Original**: create `public/games/<slug>/game.html` (include `data-voltara-game` on `<html>`, load `../_shared/vt.js`, call `VT.ready()` once initialised), then add an `original({...})` entry to the relevant file in `src/data/games/`.
+1. **VOLTARA Original**: create `public/games/<slug>/game.html` (include `data-voltara-game` on `<html>`, load `../_shared/vt.js`, call `VT.ready()` once initialised), load `../_shared/themes.js` first, then add an `original({...})` entry in `src/data/games/` and its search title, tips and questions in `src/data/games/content.ts` (the build fails without them). Run `npm run thumbs <slug>` for the screenshot.
 2. **Permitted embed**: add an entry with `type: 'IFRAME'`, `source: 'embed'`, `url: 'https://…'`, `embedAllowed: true` and a `credit`. Only do this when the provider explicitly permits embedding.
 3. **External only**: `type: 'EXTERNAL'`, `embedAllowed: false`. The player shows *EMBEDDING IS NOT AVAILABLE* with an **OPEN GAME** button.
 
 No page or component changes are needed. VOLTARA never tries to bypass `X-Frame-Options`, CSP or `frame-ancestors`.
+
+### Themes
+
+Games are written against the base "volt" palette. `themes.js` swaps the CSS variables and also remaps palette colours as canvases draw, so a game needs no theme code. Set a game's default look with `data-vt-theme="felt"` on `<html>`; add `data-vt-dark-only` if its rules depend on bright colours. "lime" is the accent slot, whatever colour the theme gives it.
+
+### SEO rules
+
+- Canonical URLs end in `/`. GitHub Pages redirects the version without it, so always link through `src/lib/routes.ts`.
+- Unfinished titles, favorites, history and settings are `noindex` and stay out of the sitemap.
+- Bump `CONTENT_UPDATED` in `build/static-pages.ts` when page text changes.
 
 ### Game player
 

@@ -5,6 +5,8 @@ export const categories: Category[] = [
     id: 'action',
     name: 'Action',
     description: 'Reflex-driven survival, dodging and arena play.',
+    intro:
+      'Fast games about timing and survival. Weave between projectiles, flip gravity at the last second, and see how long you can stay alive. Rounds are short, and every game works with keyboard, mouse or touch.',
     subcategories: ['Platformers', 'Combat', 'Survival', 'Arena', 'Shooter', 'Reflex', 'Endless'],
     hue: 12,
   },
@@ -12,6 +14,8 @@ export const categories: Category[] = [
     id: 'arcade',
     name: 'Arcade',
     description: 'Pick up, chase the high score, go again.',
+    intro:
+      'Score-chasing games you can learn in seconds. Play snake, break bricks, stack towers and pop bubbles, then try to beat your own best score, which is saved on your device.',
     subcategories: ['Classic arcade', 'High score', 'Brick breaker', 'Reaction', 'Timing', 'Endless runner'],
     hue: 78,
   },
@@ -19,6 +23,8 @@ export const categories: Category[] = [
     id: 'puzzle',
     name: 'Puzzle',
     description: 'Logic, matching, numbers and spatial reasoning.',
+    intro:
+      'From sudoku and word search to sliding tiles and one-line drawing puzzles. Most boards are generated fresh each time and checked to be solvable, so there is always another one waiting.',
     subcategories: ['Logic', 'Matching', 'Number', 'Word', 'Memory', 'Physics', 'Grid'],
     hue: 250,
   },
@@ -26,6 +32,8 @@ export const categories: Category[] = [
     id: 'racing',
     name: 'Racing',
     description: 'Speed, traffic and time trials.',
+    intro:
+      'Weave through traffic at rising speed. Quick reactions keep you on the road, and close passes earn extra points.',
     subcategories: ['Cars', 'Bikes', 'Drift', 'Time trial', 'Traffic', 'Top-down racing'],
     hue: 190,
   },
@@ -33,6 +41,8 @@ export const categories: Category[] = [
     id: 'sports',
     name: 'Sports',
     description: 'Precision sports and physics games.',
+    intro:
+      'Precision games built around simple physics. Line up the shot, judge the power and shave strokes off your best round.',
     subcategories: ['Football', 'Basketball', 'Tennis', 'Golf', 'Pool', 'Cricket', 'Bowling'],
     hue: 140,
   },
@@ -40,6 +50,8 @@ export const categories: Category[] = [
     id: 'strategy',
     name: 'Strategy',
     description: 'Plan, defend, manage resources.',
+    intro:
+      'Think a few moves ahead. Place and upgrade towers to stop wave after wave from reaching your core.',
     subcategories: ['Tower defense', 'Tactical', 'Resource management', 'Logic strategy', 'Turn-based'],
     hue: 280,
   },
@@ -47,6 +59,8 @@ export const categories: Category[] = [
     id: 'casual',
     name: 'Casual',
     description: 'Short, relaxing sessions — one more round.',
+    intro:
+      'Easy to start and easy to stop. These are light games for a short break, with simple controls and quick rounds.',
     subcategories: ['Quick play', 'Relaxing', 'Idle', 'Clicker', 'Mini games'],
     hue: 45,
   },
@@ -54,21 +68,27 @@ export const categories: Category[] = [
     id: 'board',
     name: 'Board & Card',
     description: 'Timeless board, card and grid classics.',
-    subcategories: ['Chess', 'Checkers', 'Solitaire', 'Minesweeper', 'Sudoku', 'Mahjong', 'Connect Four'],
+    intro:
+      'Chess, solitaire, checkers, reversi, four in a row and minesweeper in one place. Take on a computer opponent at three levels, or share the screen with a friend.',
+    subcategories: ['Chess', 'Checkers', 'Solitaire', 'Minesweeper', 'Connect Four', 'Two player'],
     hue: 30,
   },
   {
     id: 'educational',
     name: 'Educational',
     description: 'Train mental math, memory and logic.',
+    intro:
+      'Practise while you play. Test your typing speed, stretch your vocabulary and sharpen your mental arithmetic.',
     subcategories: ['Mathematics', 'Memory', 'Geography', 'Vocabulary', 'Logic'],
     hue: 210,
   },
   {
     id: 'multiplayer',
-    name: 'Multiplayer',
-    description: 'Play with others where technically and legally supported.',
-    subcategories: ['Local', 'Online'],
+    name: '2 Player',
+    description: 'Two players, one screen. No sign-up needed.',
+    intro:
+      'Two-player games for one screen. Pass the phone or share a keyboard for chess, checkers, reversi, four in a row or tic tac toe. If nobody is around, each game has a computer opponent too.',
+    subcategories: [],
     hue: 320,
   },
 ];

@@ -1,9 +1,11 @@
 <!doctype html>
-<html lang="en" data-voltara-game>
+<html lang="en" data-voltara-game data-vt-theme="paper">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>Sum Sprint — VOLTARA</title>
+<link rel="canonical" href="https://voltara.dhurta.com/games/sum-sprint/" />
+<script src="../_shared/themes.js"></script>
 <link rel="stylesheet" href="../_shared/vt.css" />
 <style>
   .wrap { display: grid; gap: clamp(14px, 3vh, 28px); justify-items: center; width: min(520px, 100%); }
@@ -13,10 +15,10 @@
   .sum { font-family: var(--mono); font-size: 14px; color: var(--muted); min-height: 1.4em; }
   .sum.over { color: var(--red); }
   .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; width: 100%; }
-  .t { aspect-ratio: 1.3; border-radius: 6px; border: 1px solid var(--line2); background: #111315; font-family: var(--display); font-size: clamp(22px, 5vmin, 34px); font-weight: 600; transition: border-color .1s, background .1s, transform .08s; }
-  .t:hover { border-color: #5d656d; }
+  .t { aspect-ratio: 1.3; border-radius: 6px; border: 1px solid var(--line2); background: var(--panel); font-family: var(--display); font-size: clamp(22px, 5vmin, 34px); font-weight: 600; transition: border-color .1s, background .1s, transform .08s; }
+  .t:hover { border-color: var(--dim); }
   .t:active { transform: scale(.96); }
-  .t.sel { background: rgba(200,255,46,.12); border-color: var(--lime); color: var(--lime); }
+  .t.sel { background: color-mix(in srgb, var(--lime) 12%, transparent); border-color: var(--lime); color: var(--lime); }
   .t.pop { animation: pop .25s ease-out; }
   @keyframes pop { from { transform: scale(.6); opacity: 0; } }
   .timebar { height: 3px; background: var(--line); }

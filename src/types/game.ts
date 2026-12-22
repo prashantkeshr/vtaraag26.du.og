@@ -102,6 +102,8 @@ export interface Category {
   id: CategoryId;
   name: string;
   description: string;
+  /** A short paragraph shown at the top of the category page. */
+  intro: string;
   subcategories: string[];
   hue: number;
 }
@@ -110,5 +112,7 @@ export interface Collection {
   id: string;
   title: string;
   description: string;
+  /** A short paragraph shown at the top of the collection page. */
+  intro: string;
   slugs: string[];
 }

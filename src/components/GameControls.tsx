@@ -3,6 +3,7 @@ import { useLocalState } from '../hooks/useLocalState';
 import { store } from '../lib/storage';
 import type { Game } from '../types/game';
 import { FavoriteButton } from './FavoriteButton';
+import { ShareButton } from './ShareButton';
 
 interface Props {
   game: Game;
@@ -54,6 +55,7 @@ export function GameControls({ game, canEmbed, running, fullscreenActive, onFocu
           </button>
         )}
         <FavoriteButton slug={game.slug} title={game.title} variant="full" />
+        <ShareButton game={game} />
         <button type="button" className="ctl ctl--icon" onClick={onReport} aria-label="Report a problem" title="Report a problem">
           <Flag size={16} aria-hidden="true" />
         </button>

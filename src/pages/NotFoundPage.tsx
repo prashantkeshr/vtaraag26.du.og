@@ -4,7 +4,7 @@ import { EmptyState } from '../components/States';
 import { useDocumentMeta } from '../hooks/useDocumentMeta';
 
 export default function NotFoundPage() {
-  useDocumentMeta({ title: 'Not found — VOLTARA', description: 'This page does not exist.' });
+  useDocumentMeta({ title: 'Not found — VOLTARA', description: 'This page does not exist.', noindex: true });
   return (
     <div className="page">
       <EmptyState
@@ -16,7 +16,7 @@ export default function NotFoundPage() {
             <Link to="/" className="btn btn--primary">
               Go home
             </Link>
-            <Link to="/discover" className="btn">
+            <Link to="/discover/" className="btn">
               Discover games
             </Link>
           </>

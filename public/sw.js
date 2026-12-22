@@ -63,10 +63,10 @@ self.addEventListener('fetch', (event) => {
 
   // Same-origin assets and local games: stale-while-revalidate.
   event.respondWith(
-    caches.match(req, { ignoreVary: true }).then((hit) => {
+    caches.match(req, { ignoreVary: true, ignoreSearch: url.pathname.startsWith(SCOPE.pathname + 'games/') }).then((hit) => {
       const network = fetch(req)
         .then((res) => {
-          if (res.ok && res.type === 'basic') {
+          if (res.ok && res.type === 'basic' && !url.search) {
             const copy = res.clone();
             caches.open(hit ? CACHE : RUNTIME).then((c) => c.put(req, copy));
           }

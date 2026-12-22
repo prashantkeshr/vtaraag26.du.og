@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en" data-voltara-game data-vt-theme="walnut">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Checkers — VOLTARA</title>
+<link rel="canonical" href="https://voltara.dhurta.com/games/checkers/" />
+<script src="../_shared/themes.js"></script>
+<link rel="stylesheet" href="../_shared/vt.css" />
+<style>
+  .board { display: grid; grid-auto-rows: minmax(0, 1fr); grid-template-columns: repeat(8, minmax(0, 1fr)); width: var(--size); height: var(--size); border-radius: 6px; overflow: hidden; border: 1px solid var(--line2); }
+  .sq { position: relative; padding: 0; border: 0; border-radius: 0; background: #e6d3b1; display: grid; place-items: center; }
+  .sq.d { background: #8d6240; }
+  .sq.last { background: #a5814c; }
+  .pc { width: 76%; height: 76%; border-radius: 50%; display: grid; place-items: center; box-shadow: inset 0 0 0 calc(var(--size) / 160) rgba(255, 255, 255, .28), 0 calc(var(--size) / 200) calc(var(--size) / 120) rgba(0, 0, 0, .45); }
+  .pc::after { content: ''; width: 62%; height: 62%; border-radius: 50%; border: calc(var(--size) / 260) solid rgba(0, 0, 0, .22); grid-area: 1 / 1; }
+  .pc.r { background: #c8402f; } .pc.b { background: #26201c; }
+  .pc.b::after { border-color: rgba(255, 255, 255, .2); }
+  .pc.k::before { content: ''; grid-area: 1 / 1; z-index: 1; width: 42%; height: 34%; background: #f5d27a; clip-path: polygon(0 100%, 0 15%, 25% 55%, 50% 0, 75% 55%, 100% 15%, 100% 100%); }
+  .sq.sel .pc { outline: calc(var(--size) / 130) solid #f5d27a; }
+  .sq.may .pc { outline: calc(var(--size) / 220) solid rgba(245, 210, 122, .6); }
+  .sq.can::after { content: ''; width: 28%; height: 28%; border-radius: 50%; background: rgba(245, 210, 122, .85); }
+  .sq:focus-visible { outline: 3px solid #5aa9ff; outline-offset: -3px; z-index: 3; }
+</style>
+</head>
+<body>
+<div class="vt-app">
+  <div class="vt-hud">
+    <div class="vt-stat accent"><b>Turn</b><span id="turn">Red</span></div>
+    <div class="vt-stat"><b>Red</b><span id="cr">12</span></div>
+    <div class="vt-stat"><b>Black</b><span id="cb">12</span></div>
+    <div class="vt-spacer"></div>
+    <button class="vt-btn vt-btn--sm" id="undo">Undo</button>
+    <button class="vt-btn vt-btn--sm" id="new">New</button>
+  </div>
+  <div class="vt-stage" id="stage">
+    <div class="vt-center"><div class="vt-wrap">
+      <div class="board" id="board" role="group" aria-label="Checkers board"></div>
+      <div class="vt-msg" id="msg" role="status"></div>
+    </div></div>
+    <div class="vt-overlay" id="ov" hidden></div>
+  </div>
+</div>
+<script src="../_shared/vt.js"></script>
+<script>
+(function () {
+  var $ = VT.$, board = $('#board'), ov = $('#ov');
+  // Cells: 0 empty, 1 red man, 2 red king, -1 black man, -2 black king. Red moves up.
+  var b, turn, hist, sel, part, last, ai, busy, quiet, token = 0, sq = [];
+
+  function dirs(p) { return Math.abs(p) === 2 ? [[1, -1], [-1, -1], [1, 1], [-1, 1]] : p > 0 ? [[1, -1], [-1, -1]] : [[1, 1], [-1, 1]]; }
+  function at(g, x, y) { return x < 0 || y < 0 || x > 7 || y > 7 ? null : g[y * 8 + x]; }
+
+  /** All full capture sequences from a square. A man that reaches the last row stops there. */
+  function jumps(g, i) {
+    var out = [], p = g[i], x = i & 7, y = i >> 3;
+    dirs(p).forEach(function (d) {
+      var mid = at(g, x + d[0], y + d[1]), to = at(g, x + 2 * d[0], y + 2 * d[1]);
+      if (!mid || mid * p > 0 || to !== 0) return;
+      var t = (y + 2 * d[1]) * 8 + x + 2 * d[0], m = (y + d[1]) * 8 + x + d[0], n = g.slice();
+      n[i] = 0; n[m] = 0; n[t] = p;
+      var crown = Math.abs(p) === 1 && (t >> 3) === (p > 0 ? 0 : 7);
+      var more = crown ? [] : jumps(n, t);
+      if (more.length) more.forEach(function (q) { out.push({ path: [i].concat(q.path), cap: [m].concat(q.cap) }); });
+      else out.push({ path: [i, t], cap: [m] });
+    });
+    return out;
+  }
+  function legal(g, side) {
+    var cap = [], step = [];
+    for (var i = 0; i < 64; i++) {
+      if (g[i] * side <= 0) continue;
+      cap = cap.concat(jumps(g, i));
+      if (!cap.length) dirs(g[i]).forEach(function (d) { var x = (i & 7) + d[0], y = (i >> 3) + d[1]; if (at(g, x, y) === 0) step.push({ path: [i, y * 8 + x], cap: [] }); });
+    }
+    return cap.length ? cap : step;
+  }
+  function apply(g, m) {
+    var n = g.slice(), p = n[m.path[0]], t = m.path[m.path.length - 1];
+    n[m.path[0]] = 0; m.cap.forEach(function (c) { n[c] = 0; });
+    n[t] = Math.abs(p) === 1 && (t >> 3) === (p > 0 ? 0 : 7) ? 2 * p : p;
+    return n;
+  }
+  function score(g) {
+    var v = 0;
+    for (var i = 0; i < 64; i++) { var p = g[i]; if (!p) continue; var y = i >> 3, s = p > 0 ? 1 : -1; v += s * (Math.abs(p) === 2 ? 175 : 100 + (p > 0 ? 7 - y : y) * 3 + ((p > 0 ? y === 7 : y === 0) ? 8 : 0)) + s * (3 - Math.abs(3.5 - (i & 7))); }
+    return v;
+  }
+  function search(g, side, d, a, be) {
+    var ms = legal(g, side);
+    if (!ms.length) return -10000 - d;
+    if (d <= 0 && !ms[0].cap.length) return side * score(g);
+    if (d < -6) return side * score(g);
+    for (var i = 0; i < ms.length; i++) { var v = -search(apply(g, ms[i]), -side, d - 1, -be, -a); if (v >= be) return v; if (v > a) a = v; }
+    return a;
+  }
+  function choose(level) {
+    var ms = legal(b, turn), top = -Infinity;
+    var noise = [0, 60, 15, 3][level];
+    ms.forEach(function (m) { m.s = -search(apply(b, m), -turn, [0, 0, 3, 6][level], -Infinity, Infinity) + Math.random() * noise; top = Math.max(top, m.s); });
+    return ms.filter(function (m) { return m.s === top; })[0];
+  }
+
+  for (var i = 0; i < 64; i++) { (function (i) {
+    var e = document.createElement('button'), dark = ((i & 7) + (i >> 3)) % 2;
+    e.tabIndex = dark ? 0 : -1;
+    e.addEventListener('click', function () { tap(i); });
+    board.appendChild(e); sq.push(e);
+  })(i); }
+  function fit() { var r = $('#stage').getBoundingClientRect(); board.style.setProperty('--size', Math.floor(Math.min(r.width - 20, r.height - 60, 760) / 8) * 8 + 'px'); }
+  new ResizeObserver(fit).observe($('#stage')); fit();
+
+  function options() { return legal(b, turn).filter(function (m) { return !part.length || part.every(function (p, i) { return m.path[i] === p; }); }); }
+
+  function render() {
+    var ms = busy ? [] : options(), red = 0, blk = 0;
+    // A piece part-way through a multi-jump is drawn at its current stop.
+    var g = b.slice(), here = part[part.length - 1];
+    if (part.length > 1) { g[here] = g[part[0]]; g[part[0]] = 0; ms[0].cap.slice(0, part.length - 1).forEach(function (c) { g[c] = 0; }); }
+    sq.forEach(function (e, i) {
+      var p = g[i], can = part.length && ms.some(function (m) { return m.path[part.length] === i; });
+      if (p > 0) red++; if (p < 0) blk++;
+      e.className = 'sq' + (((i & 7) + (i >> 3)) % 2 ? ' d' : '') + (last && last.indexOf(i) !== -1 ? ' last' : '') + (i === here ? ' sel' : '') + (!part.length && ms.some(function (m) { return m.path[0] === i; }) ? ' may' : '') + (can ? ' can' : '');
+      e.innerHTML = p ? '<div class="pc ' + (p > 0 ? 'r' : 'b') + (Math.abs(p) === 2 ? ' k' : '') + '"></div>' : '';
+      e.setAttribute('aria-label', 'abcdefgh'[i & 7] + (8 - (i >> 3)) + (p ? (p > 0 ? ' red' : ' black') + (Math.abs(p) === 2 ? ' king' : ' piece') : ' empty') + (can ? ', legal move' : ''));
+    });
+    $('#turn').textContent = turn > 0 ? 'Red' : 'Black';
+    $('#cr').textContent = red; $('#cb').textContent = blk;
+    $('#undo').disabled = !hist.length || busy;
+    $('#msg').textContent = busy ? 'Computer is thinking…' : ms.length && ms[0].cap.length ? 'A jump is available, so you must take it.' : '';
+  }
+
+  function tap(i) {
+    if (busy || !ov.hidden) return;
+    var ms = options();
+    if (part.length) {
+      var next = ms.filter(function (m) { return m.path[part.length] === i; });
+      if (next.length) {
+        part.push(i);
+        var full = next.filter(function (m) { return m.path.length === part.length; });
+        if (full.length) return go(full[0]);
+        VT.beep(300, 0.05, 'triangle', 0.06);
+        return render();
+      }
+      if (part.length > 1) return; // mid-jump: must finish
+    }
+    part = b[i] * turn > 0 && legal(b, turn).some(function (m) { return m.path[0] === i; }) ? [i] : [];
+    render();
+  }
+
+  function go(m) {
+    hist.push({ b: b, turn: turn, last: last, quiet: quiet });
+    quiet = m.cap.length || Math.abs(b[m.path[0]]) === 1 ? 0 : quiet + 1;
+    b = apply(b, m); last = m.path; part = []; turn = -turn;
+    VT.beep(m.cap.length ? 200 : 320, 0.07, 'triangle', 0.07);
+    render();
+    if (!legal(b, turn).length || quiet >= 80) return setTimeout(end, 400);
+    if (ai && turn < 0) {
+      busy = true; render();
+      var my = ++token;
+      setTimeout(function () { if (my !== token) return; var c = choose(ai); busy = false; go(c); }, 380);
+    }
+  }
+  function end() {
+    var draw = quiet >= 80, red = turn < 0;
+    if (ai && red && !draw) VT.submit((VT.getBest('wins') || 0) + 1, { key: 'wins' });
+    VT.overlay(ov, { eyebrow: 'Game over', title: draw ? 'Draw' : ai ? (red ? 'You win' : 'Computer wins') : red ? 'Red wins' : 'Black wins',
+      sub: draw ? 'Forty moves each without a capture.' : '', stats: ai ? [['Wins vs computer', VT.getBest('wins') || 0, true]] : [], button: 'New game', onAction: menu });
+  }
+  function start(level) {
+    token++; ai = level; busy = false; turn = 1; hist = []; part = []; last = null; quiet = 0; b = [];
+    for (var i = 0; i < 64; i++) { var y = i >> 3, d = ((i & 7) + y) % 2; b.push(d ? (y < 3 ? -1 : y > 4 ? 1 : 0) : 0); }
+    render();
+  }
+  function menu() {
+    VT.menu(ov, { eyebrow: 'Play free', title: 'Checkers', sub: 'Jump diagonally to capture. Jumps are mandatory and can chain. Reach the far row to crown a king.', options: [
+      { label: 'Computer · Easy', onAction: function () { start(1); } }, { label: 'Medium', onAction: function () { start(2); } },
+      { label: 'Hard', onAction: function () { start(3); } }, { label: '2 players', onAction: function () { start(0); } }] });
+  }
+  $('#undo').addEventListener('click', function () {
+    if (busy || !hist.length) return;
+    var h = hist.pop(); if (ai && h.turn < 0 && hist.length) h = hist.pop();
+    b = h.b; turn = h.turn; last = h.last; quiet = h.quiet; part = []; render();
+  });
+  $('#new').addEventListener('click', menu);
+  start(0); menu();
+  if (VT.preview) setTimeout(function () { ai = 0; for (var k = 0; k < 14; k++) if (legal(b, turn).length) go(choose(2)); b[12] = 2; b[51] = -2; render(); }, 60);
+  VT.ready();
+})();
+</script>
+</body>
+</html>

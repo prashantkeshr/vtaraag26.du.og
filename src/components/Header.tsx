@@ -5,11 +5,12 @@ import { categories } from '../data/categories';
 import { useLocalState } from '../hooks/useLocalState';
 import { Logo } from './Logo';
 import { SearchBar } from './SearchBar';
+import { categoryUrl } from '../lib/routes';
 
 const PRIMARY = [
   { to: '/', label: 'Home', icon: House, end: true },
-  { to: '/discover', label: 'Discover', icon: Compass },
-  { to: '/categories', label: 'Categories', icon: LayoutGrid },
+  { to: '/discover/', label: 'Discover', icon: Compass },
+  { to: '/categories/', label: 'Categories', icon: LayoutGrid },
 ];
 
 export function Header() {
@@ -50,14 +51,14 @@ export function Header() {
             <SearchBar />
           </div>
           <nav className="header__tools" aria-label="Your library">
-            <NavLink to="/favorites" className="icon-btn" aria-label={`Favorites (${favorites.length})`} title="Favorites">
+            <NavLink to="/favorites/" className="icon-btn" aria-label={`Favorites (${favorites.length})`} title="Favorites">
               <Heart size={18} aria-hidden="true" />
               {favorites.length > 0 && <span className="icon-btn__dot" aria-hidden="true" />}
             </NavLink>
-            <NavLink to="/recent" className="icon-btn" aria-label="Recently played" title="Recently played">
+            <NavLink to="/recent/" className="icon-btn" aria-label="Recently played" title="Recently played">
               <History size={18} aria-hidden="true" />
             </NavLink>
-            <NavLink to="/settings" className="icon-btn" aria-label="Settings" title="Settings">
+            <NavLink to="/settings/" className="icon-btn" aria-label="Settings" title="Settings">
               <Settings size={18} aria-hidden="true" />
             </NavLink>
           </nav>
@@ -88,7 +89,7 @@ export function Header() {
             </button>
           </div>
           <div className="drawer__links">
-            {[...PRIMARY, { to: '/favorites', label: 'Favorites', icon: Heart }, { to: '/recent', label: 'Recently Played', icon: History }, { to: '/settings', label: 'Settings', icon: Settings }].map((l) => (
+            {[...PRIMARY, { to: '/favorites/', label: 'Favorites', icon: Heart }, { to: '/recent/', label: 'Recently Played', icon: History }, { to: '/settings/', label: 'Settings', icon: Settings }].map((l) => (
               <NavLink key={l.to} to={l.to} end={'end' in l} className="drawer__link">
                 <l.icon size={18} aria-hidden="true" /> {l.label}
               </NavLink>
@@ -97,7 +98,7 @@ export function Header() {
           <p className="eyebrow drawer__label">Categories</p>
           <div className="drawer__cats">
             {categories.map((c) => (
-              <NavLink key={c.id} to={`/categories/${c.id}`} className="drawer__cat">
+              <NavLink key={c.id} to={categoryUrl(c.id)} className="drawer__cat">
                 {c.name}
               </NavLink>
             ))}
@@ -107,7 +108,7 @@ export function Header() {
 
       {/* Mobile bottom navigation */}
       <nav className="bottom-nav" aria-label="Primary mobile">
-        {[...PRIMARY, { to: '/favorites', label: 'Favorites', icon: Heart }, { to: '/recent', label: 'Recent', icon: History }].map((l) => (
+        {[...PRIMARY, { to: '/favorites/', label: 'Favorites', icon: Heart }, { to: '/recent/', label: 'Recent', icon: History }].map((l) => (
           <NavLink key={l.to} to={l.to} end={'end' in l} className="bottom-nav__item">
             <l.icon size={20} aria-hidden="true" />
             <span>{l.label}</span>

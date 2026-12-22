@@ -8,6 +8,7 @@ const HomePage = lazy(() => import('./pages/HomePage'));
 const DiscoverPage = lazy(() => import('./pages/DiscoverPage'));
 const CategoriesPage = lazy(() => import('./pages/CategoriesPage'));
 const CategoryPage = lazy(() => import('./pages/CategoryPage'));
+const CollectionPage = lazy(() => import('./pages/CollectionPage'));
 const GamePage = lazy(() => import('./pages/GamePage'));
 const FavoritesPage = lazy(() => import('./pages/FavoritesPage'));
 const RecentPage = lazy(() => import('./pages/RecentPage'));
@@ -25,6 +26,7 @@ export default function App() {
             <Route path="discover" element={<DiscoverPage />} />
             <Route path="categories" element={<CategoriesPage />} />
             <Route path="categories/:id" element={<CategoryPage />} />
+            <Route path="collections/:id" element={<CollectionPage />} />
             <Route path="games/:slug" element={<GamePage />} />
             <Route path="favorites" element={<FavoritesPage />} />
             <Route path="recent" element={<RecentPage />} />

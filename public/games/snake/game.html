@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en" data-voltara-game data-vt-theme="felt">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Snake — VOLTARA</title>
+<link rel="canonical" href="https://voltara.dhurta.com/games/snake/" />
+<script src="../_shared/themes.js"></script>
+<link rel="stylesheet" href="../_shared/vt.css" />
+</head>
+<body>
+<div class="vt-app">
+  <div class="vt-hud">
+    <div class="vt-stat accent"><b>Score</b><span id="score">0</span></div>
+    <div class="vt-stat"><b>Length</b><span id="len">3</span></div>
+    <div class="vt-spacer"></div>
+    <div class="vt-stat"><b>Best</b><span id="best">–</span></div>
+  </div>
+  <div class="vt-stage"><canvas class="vt-canvas" id="c" aria-label="Snake game area"></canvas><div class="vt-overlay" id="ov" hidden></div></div>
+</div>
+<script src="../_shared/vt.js"></script>
+<script>
+(function () {
+  var $ = VT.$, ov = $('#ov'), loop = null, s = null, mode = 'classic', COLS = 20, ROWS = 15;
+  var view = VT.canvas($('#c'), function () { draw(); }), ctx = view.ctx;
+  function grid() { var tall = view.h > view.w * 1.1; COLS = tall ? 15 : 21; ROWS = tall ? 20 : 15; }
+  function geo() { var u = Math.floor(Math.min((view.w - 16) / COLS, (view.h - 16) / ROWS)); return { u: u, x: (view.w - u * COLS) / 2, y: (view.h - u * ROWS) / 2 }; }
+  function reset() {
+    grid(); var y = ROWS >> 1;
+    s = { body: [[5, y], [4, y], [3, y]], dir: [1, 0], q: [], acc: 0, score: 0, eaten: 0, food: null, bonus: null, dead: false, grow: 0, pop: 0 };
+    s.food = free();
+  }
+  function hit(p, tail) { return s.body.some(function (b, i) { return b[0] === p[0] && b[1] === p[1] && !(tail && i === s.body.length - 1); }); }
+  function free() { var o = []; for (var y = 0; y < ROWS; y++) for (var x = 0; x < COLS; x++) if (!hit([x, y]) && !(s.food && s.food[0] === x && s.food[1] === y)) o.push([x, y]); return o.length ? o[VT.randInt(0, o.length - 1)] : null; }
+  function speed() { return Math.min(16, 6.5 + s.eaten * 0.16); }
+  function turn(d) {
+    if (!s || s.dead || !loop.running) return;
+    var l = s.q.length ? s.q[s.q.length - 1] : s.dir;
+    if (s.q.length < 3 && (l[0] !== -d[0] || l[1] !== -d[1]) && (l[0] !== d[0] || l[1] !== d[1])) s.q.push(d);
+  }
+  function step() {
+    if (s.q.length) s.dir = s.q.shift();
+    var h = [s.body[0][0] + s.dir[0], s.body[0][1] + s.dir[1]];
+    if (mode === 'wrap') { h[0] = (h[0] + COLS) % COLS; h[1] = (h[1] + ROWS) % ROWS; }
+    if (h[0] < 0 || h[1] < 0 || h[0] >= COLS || h[1] >= ROWS || hit(h, !s.grow)) return die();
+    s.body.unshift(h);
+    if (s.grow) s.grow--; else s.body.pop();
+    if (s.food && h[0] === s.food[0] && h[1] === s.food[1]) {
+      s.eaten++; s.score += 10; s.grow++; s.pop = 1; VT.beep(520 + s.eaten % 8 * 40, 0.07, 'triangle', 0.08); s.food = free();
+      if (s.eaten % 6 === 0) { s.bonus = { p: free(), t: 6 }; }
+      if (!s.food) return die();
+    }
+    if (s.bonus && s.bonus.p && h[0] === s.bonus.p[0] && h[1] === s.bonus.p[1]) { s.score += 10 + Math.ceil(s.bonus.t) * 10; s.bonus = null; VT.beep(990, 0.15, 'triangle', 0.08); }
+    $('#score').textContent = s.score; $('#len').textContent = s.body.length;
+  }
+  function auto() { // preview only: greedy steering
+    var h = s.body[0], ds = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(function (d) { var p = [h[0] + d[0], h[1] + d[1]]; return p[0] >= 0 && p[1] >= 0 && p[0] < COLS && p[1] < ROWS && !hit(p, true); });
+    ds.sort(function (a, b) { return Math.abs(h[0] + a[0] - s.food[0]) + Math.abs(h[1] + a[1] - s.food[1]) - Math.abs(h[0] + b[0] - s.food[0]) - Math.abs(h[1] + b[1] - s.food[1]); });
+    if (ds[0]) s.q = [ds[0]];
+  }
+  function update(dt) {
+    if (s.dead) return;
+    s.pop = Math.max(0, s.pop - dt * 5);
+    if (s.bonus) { s.bonus.t -= dt; if (s.bonus.t <= 0) s.bonus = null; }
+    s.acc += dt * (VT.preview ? 60 : speed());
+    while (s.acc >= 1 && !s.dead && !(VT.preview && s.eaten >= 9)) { s.acc -= 1; if (VT.preview) auto(); step(); }
+  }
+  function draw() {
+    var g = geo(), u = g.u;
+    ctx.fillStyle = '#07080a'; ctx.fillRect(0, 0, view.w, view.h);
+    ctx.fillStyle = '#111315'; ctx.fillRect(g.x, g.y, u * COLS, u * ROWS);
+    ctx.fillStyle = '#181b1e';
+    for (var y = 0; y < ROWS; y++) for (var x = y % 2; x < COLS; x += 2) ctx.fillRect(g.x + x * u, g.y + y * u, u, u);
+    ctx.strokeStyle = '#353b42'; ctx.lineWidth = 2; ctx.strokeRect(g.x - 1, g.y - 1, u * COLS + 2, u * ROWS + 2);
+    if (!s) return;
+    function cx(p) { return g.x + (p[0] + 0.5) * u; } function cy(p) { return g.y + (p[1] + 0.5) * u; }
+    if (s.food) {
+      ctx.fillStyle = '#ff5c5c'; ctx.beginPath(); ctx.arc(cx(s.food), cy(s.food) + u * 0.04, u * 0.34, 0, 7); ctx.fill();
+      ctx.strokeStyle = '#8d959e'; ctx.lineWidth = Math.max(1.5, u * 0.08); ctx.beginPath(); ctx.moveTo(cx(s.food), cy(s.food) - u * 0.25); ctx.lineTo(cx(s.food) + u * 0.1, cy(s.food) - u * 0.44); ctx.stroke();
+    }
+    if (s.bonus && s.bonus.p) { var bp = s.bonus.p; ctx.fillStyle = '#ffb547'; ctx.save(); ctx.translate(cx(bp), cy(bp)); ctx.rotate(Math.PI / 4); ctx.fillRect(-u * 0.27, -u * 0.27, u * 0.54, u * 0.54); ctx.restore(); ctx.strokeStyle = '#ffb547'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx(bp), cy(bp), u * 0.46, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * s.bonus.t / 6); ctx.stroke(); }
+    // Body: one rounded stroke, broken where the snake wraps around an edge.
+    ctx.strokeStyle = s.dead ? '#8d959e' : '#c8ff2e'; ctx.lineWidth = u * 0.74; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath();
+    s.body.forEach(function (p, i) { var q = s.body[i - 1]; if (!i || Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) > 1) { ctx.moveTo(cx(p), cy(p)); ctx.lineTo(cx(p) + 0.01, cy(p)); } else ctx.lineTo(cx(p), cy(p)); });
+    ctx.stroke();
+    var h = s.body[0], d = s.dir;
+    ctx.fillStyle = s.dead ? '#8d959e' : '#c8ff2e'; ctx.beginPath(); ctx.arc(cx(h), cy(h), u * (0.44 + s.pop * 0.12), 0, 7); ctx.fill();
+    ctx.fillStyle = '#0a0b0c';
+    [-1, 1].forEach(function (k) { ctx.beginPath(); ctx.arc(cx(h) + d[0] * u * 0.14 + d[1] * k * u * 0.17, cy(h) + d[1] * u * 0.14 + d[0] * k * u * 0.17, u * 0.075, 0, 7); ctx.fill(); });
+  }
+  loop = VT.loop(update, draw);
+  function die() {
+    if (VT.preview) return reset(); s.dead = true; loop.stop(); draw(); VT.beep(110, 0.35, 'sawtooth', 0.06);
+    var r = VT.submit(s.score, { key: mode }); best();
+    setTimeout(function () { VT.overlay(ov, { eyebrow: r.isNew && !r.first ? 'New best' : 'Game over', title: s.score, stats: [['Length', s.body.length], ['Best', r.best, true]], button: 'Play again', onAction: function () { start(mode); }, secondary: { label: 'Change mode', onAction: menu }, hint: 'Space to restart' }); }, 450);
+  }
+  function best() { var b = VT.getBest(mode); $('#best').textContent = b === null ? '–' : b; }
+  function start(m) { mode = m; VT.hide(ov); reset(); best(); $('#score').textContent = 0; $('#len').textContent = 3; loop.start(); }
+  function menu() { VT.menu(ov, { eyebrow: 'Play free', title: 'Snake', sub: 'Eat, grow, and don’t bite yourself. Gold bonuses appear every six bites and fade fast.', hint: 'Arrows · WASD · Swipe', options: [{ label: 'Classic walls', onAction: function () { start('classic'); } }, { label: 'No walls', onAction: function () { start('wrap'); } }] }); }
+  window.addEventListener('keydown', function (e) {
+    var d = { ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0], ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1] }[e.code];
+    if (d) turn(d);
+    if (e.code === 'Space' && !e.repeat && !ov.hidden) { var b = ov.querySelector('[data-act="main"]'); if (b) { e.preventDefault(); b.click(); } }
+    if (e.code === 'KeyP') pause();
+  });
+  var sp = null, cv = $('#c');
+  cv.addEventListener('pointerdown', function (e) { sp = [e.clientX, e.clientY]; });
+  cv.addEventListener('pointermove', function (e) { if (!sp || !e.buttons) return; var dx = e.clientX - sp[0], dy = e.clientY - sp[1]; if (Math.max(Math.abs(dx), Math.abs(dy)) < 22) return; turn(Math.abs(dx) > Math.abs(dy) ? [Math.sign(dx), 0] : [0, Math.sign(dy)]); sp = [e.clientX, e.clientY]; });
+  function pause() { if (loop.running && !s.dead) { loop.stop(); VT.overlay(ov, { eyebrow: 'Paused', title: 'Snake', button: 'Resume', onAction: function () { VT.hide(ov); loop.start(); } }); } }
+  VT.onPause(pause);
+  reset(); draw(); best(); menu(); VT.ready();
+})();
+</script>
+</body>
+</html>

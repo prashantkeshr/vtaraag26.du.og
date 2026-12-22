@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en" data-voltara-game data-vt-theme="candy">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Word Guess — VOLTARA</title>
+<link rel="canonical" href="https://voltara.dhurta.com/games/word-guess/" />
+<script src="../_shared/themes.js"></script>
+<link rel="stylesheet" href="../_shared/vt.css" />
+<style>
+  .wrap { width: min(640px, 100%); display: grid; gap: clamp(14px, 3vh, 28px); justify-items: center; }
+  .life { display: flex; gap: 8px; } .life i { width: clamp(26px, 6vw, 40px); height: 12px; border-radius: 6px; background: var(--red); transition: background .2s, transform .2s; } .life i.x { background: var(--line2); transform: scaleY(.5); }
+  .hint { font-size: 16px; color: var(--muted); text-align: center; } .hint b { color: var(--text); }
+  .word { display: flex; flex-wrap: wrap; justify-content: center; gap: clamp(5px, 1.2vw, 10px); }
+  .word span { width: clamp(26px, 8vw, 52px); height: clamp(40px, 11vw, 66px); display: grid; place-items: center; border-bottom: 4px solid var(--line2); font: 700 clamp(26px, 7vw, 44px) var(--display); }
+  .word .miss { color: var(--red); } .word .hit { border-color: var(--lime); }
+  .keys { display: grid; gap: 6px; width: 100%; } .keys div { display: flex; justify-content: center; gap: 6px; }
+  .keys button { flex: 1; max-width: 54px; height: clamp(42px, 7.5vh, 54px); padding: 0; border: 1px solid var(--line2); border-radius: 8px; background: var(--panel); font: 600 18px var(--display); }
+  .keys button:hover:not(:disabled) { background: var(--raise); } .keys .y { background: var(--lime); color: var(--ink); border-color: var(--lime); } .keys .n { opacity: .32; }
+</style>
+</head>
+<body>
+<div class="vt-app">
+  <div class="vt-hud">
+    <div class="vt-stat accent"><b>Streak</b><span id="streak">0</span></div>
+    <div class="vt-stat"><b>Solved</b><span id="won">0</span></div>
+    <div class="vt-spacer"></div>
+    <div class="vt-stat"><b>Best streak</b><span id="best">0</span></div>
+  </div>
+  <div class="vt-stage"><div class="vt-center"><div class="wrap"><div class="life" id="life" role="img"></div><div class="hint" id="hint"></div><div class="word" id="word" aria-live="polite"></div><div class="keys" id="keys"></div><button class="vt-btn vt-btn--primary" id="next" hidden>Next word</button></div></div><div class="vt-overlay" id="ov" hidden></div></div>
+</div>
+<script src="../_shared/vt.js"></script>
+<script>
+(function () {
+  var $ = VT.$, ov = $('#ov');
+  var W = 'volcano:A mountain that can erupt|penguin:A bird that swims but cannot fly|library:A quiet building full of books|compass:It always points north|octopus:It has eight arms and three hearts|umbrella:You open it when it rains|pyramid:An ancient tomb with triangular sides|dolphin:A clever mammal of the sea|saxophone:A brass instrument played in jazz|telescope:Astronomers look through it|avalanche:Snow rushing down a slope|chocolate:A sweet made from cocoa|giraffe:The tallest land animal|passport:You need it to cross a border|lighthouse:It guides ships at night|astronaut:Someone who works in space|sandwich:Filling between two slices of bread|waterfall:A river dropping off a cliff|crocodile:A reptile with powerful jaws|butterfly:It was once a caterpillar|microscope:It makes tiny things visible|hurricane:A huge spinning storm|orchestra:Many musicians, one conductor|parachute:It slows a fall from the sky|skeleton:All of your bones|dictionary:It explains what words mean|calendar:It shows days and months|kangaroo:It carries its young in a pouch|magnet:It attracts iron|bicycle:Two wheels and pedals|glacier:A slow river of ice|detective:They solve mysteries|cinnamon:A spice made from bark|squirrel:It buries nuts for the winter|trumpet:A brass instrument with three valves|elevator:It saves you taking the stairs|diamond:The hardest natural gemstone|eclipse:When one body blocks the light of another|festival:A large public celebration|harvest:Gathering ripe crops|jigsaw:A picture cut into interlocking pieces|keyboard:You type on it|labyrinth:A confusing network of paths|monsoon:Seasonal heavy rain|necklace:Jewellery worn around the neck|origami:The art of folding paper|peacock:It shows off a bright fan of feathers|quicksand:Wet ground that swallows your feet|rainbow:Sunlight split by raindrops|satellite:It orbits a planet|tornado:A violent funnel of wind|vaccine:It trains your immune system|windmill:It turns moving air into power|zeppelin:A rigid airship|backpack:A bag worn on the shoulders|cathedral:A very large church|earthquake:The ground shaking|firework:It lights up the sky at new year|hedgehog:A small animal covered in spines|jellyfish:It drifts and can sting'.split('|').map(function (p) { return p.split(':'); });
+  var deck = [], word, hint, got, lives, streak = 0, won = 0, over;
+  ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'].forEach(function (r) { var d = document.createElement('div'); r.split('').forEach(function (c) { var b = document.createElement('button'); b.textContent = c.toUpperCase(); b.dataset.k = c; b.addEventListener('click', function () { guess(c); }); d.appendChild(b); }); $('#keys').appendChild(d); });
+  function next() { if (!deck.length) deck = VT.shuffle(W.slice()); var w = deck.pop(); word = w[0]; hint = w[1]; got = {}; lives = 6; over = false; $('#next').hidden = true; render(); }
+  function render() {
+    $('#life').innerHTML = [0, 1, 2, 3, 4, 5].map(function (i) { return '<i class="' + (i < lives ? '' : 'x') + '"></i>'; }).join(''); $('#life').setAttribute('aria-label', lives + ' lives left');
+    $('#hint').innerHTML = 'Clue: <b>' + hint + '</b>';
+    $('#word').innerHTML = word.split('').map(function (c) { return '<span class="' + (got[c] ? 'hit' : over ? 'miss' : '') + '">' + (got[c] || over ? c.toUpperCase() : '') + '</span>'; }).join('');
+    document.querySelectorAll('#keys button').forEach(function (b) { var k = b.dataset.k, u = got[k] !== undefined; b.disabled = u || over; b.className = u ? (got[k] ? 'y' : 'n') : ''; });
+    $('#streak').textContent = streak; $('#won').textContent = won; $('#best').textContent = VT.getBest('streak') || 0;
+  }
+  function guess(c) {
+    if (over || !ov.hidden || got[c] !== undefined) return;
+    got[c] = word.indexOf(c) !== -1;
+    if (got[c]) VT.beep(520, 0.07, 'triangle', 0.08); else { lives--; VT.beep(170, 0.12, 'sawtooth', 0.04); }
+    var win = word.split('').every(function (x) { return got[x]; });
+    if (win) { over = true; won++; streak++; VT.submit(streak, { key: 'streak' }); VT.beep(780, 0.25, 'triangle', 0.08); } else if (!lives) { over = true; streak = 0; }
+    render(); if (over) { $('#next').hidden = false; $('#next').focus({ preventScroll: true }); }
+  }
+  $('#next').addEventListener('click', next);
+  window.addEventListener('keydown', function (e) { if (/^[a-z]$/i.test(e.key) && !e.ctrlKey && !e.metaKey) guess(e.key.toLowerCase()); });
+  next();
+  VT.overlay(ov, { eyebrow: 'Hangman style', title: 'Word Guess', sub: 'Read the clue and guess the word one letter at a time. Six wrong letters and the word is lost. How long can your streak get?', button: 'Start', onAction: function () { VT.hide(ov); }, hint: 'Keyboard · Click · Tap' });
+  if (VT.preview) setTimeout(function () { word = 'butterfly'; hint = 'It was once a caterpillar'; got = {}; ['e', 't', 'a', 'r', 'l', 'o', 'b'].forEach(guess); streak = 7; won = 12; render(); }, 60);
+  VT.ready();
+})();
+</script>
+</body>
+</html>

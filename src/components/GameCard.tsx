@@ -8,6 +8,7 @@ import type { Game } from '../types/game';
 import { DifficultyMeter } from './DifficultyMeter';
 import { FavoriteButton } from './FavoriteButton';
 import { GameArt } from './GameArt';
+import { gameUrl } from '../lib/routes';
 
 interface Props {
   game: Game;
@@ -19,7 +20,7 @@ export const GameCard = memo(function GameCard({ game, size = 'default', meta }:
   const playable = isPlayable(game);
   return (
     <article className={`card card--${size}${playable ? '' : ' card--soon'}`}>
-      <Link to={`/games/${game.slug}`} className="card__link" aria-label={`${playable ? 'Play' : 'View'} ${game.title}`}>
+      <Link to={gameUrl(game.slug)} className="card__link" aria-label={`${playable ? 'Play' : 'View'} ${game.title}`}>
         <div className="card__media">
           <GameArt game={game} className="card__art" />
           <div className="card__overlay" aria-hidden="true">

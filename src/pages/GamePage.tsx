@@ -12,10 +12,10 @@ import { categoryName } from '../data/categories';
 import { getGame } from '../data/games';
 import { useDocumentMeta } from '../hooks/useDocumentMeta';
 import { relatedGames } from '../lib/recommend';
-import { gameJsonLd, gameMeta } from '../lib/seo';
+import { gameMeta } from '../lib/seo';
 import { store } from '../lib/storage';
-import { site } from '../config/site';
 import NotFoundPage from './NotFoundPage';
+import { categoryUrl } from '../lib/routes';
 
 export default function GamePage() {
   const { slug } = useParams();
@@ -48,18 +48,6 @@ export default function GamePage() {
     setFocus(false);
     started.current = false;
   }, [slug]);
-
-  // Structured data for this game.
-  useEffect(() => {
-    if (!game) return;
-    const el = document.createElement('script');
-    el.type = 'application/ld+json';
-    el.dataset.voltara = 'game';
-    el.textContent = JSON.stringify(gameJsonLd(game, site.url));
-    document.querySelectorAll('script[data-voltara="game"]').forEach((s) => s.remove());
-    document.head.appendChild(el);
-    return () => el.remove();
-  }, [game]);
 
   // Count visible time on the page once the game has started.
   useEffect(() => {
@@ -108,7 +96,7 @@ export default function GamePage() {
             <ChevronRight size={14} />
           </li>
           <li>
-            <Link to={`/categories/${game.category}`}>{categoryName(game.category)}</Link>
+            <Link to={categoryUrl(game.category)}>{categoryName(game.category)}</Link>
           </li>
           <li aria-hidden="true">
             <ChevronRight size={14} />
@@ -127,7 +115,7 @@ export default function GamePage() {
         <AdSlot id="game-mobile" size="mobile" className="ad--inline ad--mobile-only" />
         <GameMetadata game={game} />
         {related.length > 0 && (
-          <Section id="related" title="Related Games" viewAll={`/categories/${game.category}`}>
+          <Section id="related" title="Related Games" viewAll={categoryUrl(game.category)}>
             <GameGrid games={related} variant="row" label="Related games" />
           </Section>
         )}

@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en" data-voltara-game data-vt-theme="paper">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Sudoku — VOLTARA</title>
+<link rel="canonical" href="https://voltara.dhurta.com/games/sudoku/" />
+<script src="../_shared/themes.js"></script>
+<link rel="stylesheet" href="../_shared/vt.css" />
+<style>
+  .play { display: flex; gap: 20px; align-items: center; justify-content: center; }
+  .board { display: grid; grid-auto-rows: minmax(0, 1fr); grid-template-columns: repeat(9, minmax(0, 1fr)); width: var(--size); height: var(--size); border: 2px solid var(--muted); border-radius: 4px; overflow: hidden; background: var(--panel); }
+  .c { position: relative; padding: 0; border: 0; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); border-radius: 0; background: none; font: 500 calc(var(--size) / 9 * .56) var(--display); color: var(--violet); display: grid; place-items: center; }
+  .c:nth-child(3n):not(:nth-child(9n)) { border-right: 2px solid var(--muted); }
+  .c:nth-child(n+19):nth-child(-n+27), .c:nth-child(n+46):nth-child(-n+54) { border-bottom: 2px solid var(--muted); }
+  .c.g { color: var(--text); font-weight: 700; }
+  .c.peer { background: color-mix(in srgb, var(--lime) 7%, transparent); }
+  .c.same { background: color-mix(in srgb, var(--lime) 24%, transparent); }
+  .c.sel { background: color-mix(in srgb, var(--lime) 40%, transparent); }
+  .c.bad { color: var(--red); }
+  .c:focus-visible { outline-offset: -3px; }
+  .c .n { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 92%; height: 92%; font: 500 calc(var(--size) / 9 * .24)/1 var(--mono); color: var(--muted); place-items: center; }
+  .pad { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: 190px; }
+  .pad button { min-height: 52px; border: 1px solid var(--line2); border-radius: 8px; background: var(--panel); font: 600 22px var(--display); }
+  .pad button:hover { background: var(--raise); }
+  .pad button small { display: block; font: 500 10px var(--mono); color: var(--muted); }
+  .pad .w { grid-column: span 3; min-height: 42px; font: 600 13px var(--font); }
+  .pad .w[aria-pressed="true"] { border-color: var(--lime); color: var(--lime); }
+  .pad .done { opacity: .3; }
+  @media (max-aspect-ratio: 1/1) {
+    .play { flex-direction: column; gap: 12px; }
+    .pad { grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 4px; width: var(--size); }
+    .pad button { min-height: 46px; padding: 0; } .pad .w { min-height: 40px; }
+  }
+</style>
+</head>
+<body>
+<div class="vt-app">
+  <div class="vt-hud">
+    <div class="vt-stat accent"><b>Level</b><span id="lv">Easy</span></div>
+    <div class="vt-stat"><b>Time</b><span id="time">0:00</span></div>
+    <div class="vt-stat"><b>Mistakes</b><span id="err">0</span></div>
+    <div class="vt-spacer"></div>
+    <button class="vt-btn vt-btn--sm" id="new">New</button>
+  </div>
+  <div class="vt-stage" id="stage">
+    <div class="vt-center"><div class="play"><div class="board" id="board" role="group" aria-label="Sudoku grid"></div><div class="pad" id="pad"></div></div></div>
+    <div class="vt-overlay" id="ov" hidden></div>
+  </div>
+</div>
+<script src="../_shared/vt.js"></script>
+<script>
+(function () {
+  var $ = VT.$, board = $('#board'), pad = $('#pad'), ov = $('#ov'), cells = [];
+  var LV = { easy: { n: 'Easy', c: 42 }, medium: { n: 'Medium', c: 34 }, hard: { n: 'Hard', c: 28 }, daily: { n: 'Daily', c: 33 } };
+  var sol, given, val, notes, sel = 40, noting = false, level = 'easy', secs = 0, errs = 0, done = true, undo = [];
+  var rnd = Math.random;
+  function seeded(s) { return function () { s |= 0; s = s + 0x6D2B79F5 | 0; var t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  function mix(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(rnd() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  var PEERS = [];
+  for (var i = 0; i < 81; i++) { var s = {}, r = i / 9 | 0, c = i % 9; for (var k = 0; k < 9; k++) { s[r * 9 + k] = 1; s[k * 9 + c] = 1; s[((r / 3 | 0) * 3 + (k / 3 | 0)) * 9 + (c / 3 | 0) * 3 + k % 3] = 1; } delete s[i]; PEERS.push(Object.keys(s).map(Number)); }
+
+  function options(a, i) { var u = 0; PEERS[i].forEach(function (p) { if (a[p]) u |= 1 << a[p]; }); var o = []; for (var n = 1; n < 10; n++) if (!(u & 1 << n)) o.push(n); return o; }
+  /** Counts solutions up to `max`, always branching on the most constrained cell. */
+  function solve(a, max, shuffle) {
+    var best = -1, bo = null;
+    for (var i = 0; i < 81; i++) if (!a[i]) { var o = options(a, i); if (!o.length) return 0; if (!bo || o.length < bo.length) { best = i; bo = o; if (o.length === 1) break; } }
+    if (best < 0) { solve.out = a.slice(); return 1; }
+    if (shuffle) mix(bo);
+    var n = 0;
+    for (var k = 0; k < bo.length && n < max; k++) { a[best] = bo[k]; n += solve(a, max - n, shuffle); }
+    a[best] = 0;
+    return n;
+  }
+  function generate(clues) {
+    var a = []; for (var i = 0; i < 81; i++) a.push(0);
+    solve(a, 1, true); var full = solve.out, p = full.slice(), left = 81;
+    mix(full.map(function (_, i) { return i; })).forEach(function (i) {
+      if (left <= clues) return;
+      var v = p[i]; p[i] = 0;
+      if (solve(p.slice(), 2) === 1) left--; else p[i] = v;
+    });
+    return { p: p, s: full };
+  }
+
+  for (i = 0; i < 81; i++) { (function (i) { var b = document.createElement('button'); b.className = 'c'; b.addEventListener('click', function () { sel = i; render(); }); board.appendChild(b); cells.push(b); })(i); }
+  for (i = 1; i < 10; i++) { (function (n) { var b = document.createElement('button'); b.innerHTML = n + '<small></small>'; b.addEventListener('click', function () { enter(n); }); pad.appendChild(b); })(i); }
+  function wide(t, f) { var b = document.createElement('button'); b.className = 'w'; b.textContent = t; b.addEventListener('click', f); pad.appendChild(b); return b; }
+  var nb = wide('Notes: off', function () { noting = !noting; render(); });
+  wide('Erase', function () { enter(0); });
+  wide('Undo', back);
+  function fit() { var r = $('#stage').getBoundingClientRect(), tall = r.height > r.width; board.parentNode.style.setProperty('--size', Math.floor(Math.min(r.width - (tall ? 16 : 250), r.height - (tall ? 200 : 32), 720)) + 'px'); }
+  new ResizeObserver(fit).observe($('#stage')); fit();
+  function clock(s) { return (s / 60 | 0) + ':' + ('0' + s % 60).slice(-2); }
+
+  function render() {
+    var v = val[sel], left = [0, 9, 9, 9, 9, 9, 9, 9, 9, 9];
+    cells.forEach(function (c, i) {
+      var x = val[i], bad = x && x !== sol[i]; if (x) left[x]--;
+      c.className = 'c' + (given[i] ? ' g' : '') + (i === sel ? ' sel' : v && x === v ? ' same' : PEERS[sel].indexOf(i) !== -1 ? ' peer' : '') + (bad ? ' bad' : '');
+      if (x) c.textContent = x; else if (notes[i]) { var h = '<span class="n">'; for (var n = 1; n < 10; n++) h += '<span>' + (notes[i] & 1 << n ? n : '') + '</span>'; c.innerHTML = h + '</span>'; } else c.textContent = '';
+      c.setAttribute('aria-label', 'Row ' + ((i / 9 | 0) + 1) + ' column ' + (i % 9 + 1) + ': ' + (x ? x + (bad ? ', wrong' : '') : 'empty'));
+    });
+    for (var k = 1; k < 10; k++) { var b = pad.children[k - 1]; b.classList.toggle('done', left[k] <= 0); b.lastChild.textContent = Math.max(0, left[k]) + ' left'; }
+    nb.textContent = 'Notes: ' + (noting ? 'on' : 'off'); nb.setAttribute('aria-pressed', noting);
+    $('#lv').textContent = LV[level].n; $('#err').textContent = errs; $('#time').textContent = clock(secs);
+  }
+  function enter(n) {
+    if (done || !ov.hidden || given[sel]) return;
+    undo.push({ v: val.slice(), n: notes.slice() });
+    if (noting && n) { if (!val[sel]) notes[sel] ^= 1 << n; }
+    else {
+      val[sel] = val[sel] === n ? 0 : n;
+      if (!n) notes[sel] = 0;
+      if (val[sel]) {
+        if (n !== sol[sel]) { errs++; VT.beep(150, 0.12, 'sawtooth', 0.04); }
+        else { VT.beep(520, 0.05, 'triangle', 0.06); PEERS[sel].forEach(function (p) { notes[p] &= ~(1 << n); }); }
+      }
+    }
+    render();
+    if (val.every(function (x, i) { return x === sol[i]; })) win();
+  }
+  function back() { if (done || !undo.length) return; var u = undo.pop(); val = u.v; notes = u.n; render(); }
+  function win() {
+    done = true;
+    var r = VT.submit(secs, { key: level, lowerIsBetter: true });
+    VT.beep(660, 0.25, 'triangle', 0.08);
+    VT.overlay(ov, { eyebrow: r.isNew && !r.first ? 'New best time' : LV[level].n + ' solved', title: clock(secs), stats: [['Mistakes', errs], ['Best', clock(r.best), true]], button: 'New puzzle', onAction: menu });
+  }
+  function start(l) {
+    level = l; var d = new Date();
+    rnd = l === 'daily' ? seeded(d.getFullYear() * 10000 + d.getMonth() * 100 + d.getDate()) : Math.random;
+    var g = generate(LV[l].c); sol = g.s; given = g.p.map(Boolean); val = g.p; notes = val.map(function () { return 0; });
+    undo = []; secs = 0; errs = 0; done = false; noting = false; render();
+  }
+  function menu() { VT.menu(ov, { eyebrow: 'Play free', title: 'Sudoku', sub: 'Fill every row, column and 3×3 box with 1 to 9. Every puzzle has exactly one solution. The daily puzzle is the same for everyone.', options: [
+    { label: 'Easy', onAction: function () { start('easy'); } }, { label: 'Medium', onAction: function () { start('medium'); } }, { label: 'Hard', onAction: function () { start('hard'); } }, { label: 'Daily puzzle', onAction: function () { start('daily'); } }] }); }
+  setInterval(function () { if (!done && ov.hidden && !document.hidden) { secs++; $('#time').textContent = clock(secs); } }, 1000);
+  window.addEventListener('keydown', function (e) {
+    if (!ov.hidden) return;
+    var d = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -9, ArrowDown: 9 }[e.key];
+    if (d) { sel = (sel + d + 81) % 81; render(); cells[sel].focus({ preventScroll: true }); }
+    else if (/^[1-9]$/.test(e.key)) enter(+e.key);
+    else if (e.key === 'Backspace' || e.key === 'Delete' || e.key === '0') enter(0);
+    else if (e.key === 'n') { noting = !noting; render(); } else if (e.key === 'z') back();
+  });
+  $('#new').addEventListener('click', menu);
+  start('easy'); done = true; menu();
+  if (VT.preview) setTimeout(function () { var k = 0; val.forEach(function (v, i) { if (!v && k++ % 3 === 0 && k < 24) val[i] = sol[i]; }); sel = 40; secs = 154; render(); }, 60);
+  VT.ready();
+})();
+</script>
+</body>
+</html>

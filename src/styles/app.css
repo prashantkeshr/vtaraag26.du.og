@@ -1653,7 +1653,7 @@ kbd {
   margin: 0 auto;
   padding: 40px var(--gutter);
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(220px, 1fr) minmax(0, 3fr);
   gap: 24px 48px;
   align-items: start;
 }

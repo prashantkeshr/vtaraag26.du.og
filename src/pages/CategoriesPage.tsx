@@ -2,13 +2,10 @@ import { CategoryCard } from '../components/CategoryCard';
 import { categories } from '../data/categories';
 import { gamesInCategory, isPlayable } from '../data/games';
 import { useDocumentMeta } from '../hooks/useDocumentMeta';
+import { staticMeta } from '../lib/seo';
 
 export default function CategoriesPage() {
-  useDocumentMeta({
-    title: 'Game Categories — VOLTARA',
-    description: 'Action, arcade, puzzle, racing, strategy, sports, casual, board and educational browser games.',
-    path: '/categories',
-  });
+  useDocumentMeta(staticMeta.categories);
   return (
     <div className="page">
       <header className="page__head">
@@ -18,7 +15,7 @@ export default function CategoriesPage() {
       <div className="cat-grid">
         {categories.map((c) => {
           const list = gamesInCategory(c.id);
-          return <CategoryCard key={c.id} category={c} total={list.length} live={list.filter(isPlayable).length} />;
+          return <CategoryCard key={c.id} category={c} live={list.filter(isPlayable).length} />;
         })}
       </div>
     </div>

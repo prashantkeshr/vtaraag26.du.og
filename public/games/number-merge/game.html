@@ -1,14 +1,16 @@
 <!doctype html>
-<html lang="en" data-voltara-game>
+<html lang="en" data-voltara-game data-vt-theme="volt">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>Number Merge — VOLTARA</title>
+<link rel="canonical" href="https://voltara.dhurta.com/games/number-merge/" />
+<script src="../_shared/themes.js"></script>
 <link rel="stylesheet" href="../_shared/vt.css" />
 <style>
-  .board { position: relative; width: var(--size); aspect-ratio: 1; background: #0d0f11; border: 1px solid var(--line); border-radius: 8px; touch-action: none; }
+  .board { position: relative; width: var(--size); aspect-ratio: 1; background: var(--well); border: 1px solid var(--line); border-radius: 8px; touch-action: none; }
   .slot, .tile { position: absolute; width: var(--cell); height: var(--cell); border-radius: 6px; }
-  .slot { background: #131619; border: 1px solid #1c1f23; }
+  .slot { background: var(--panel); border: 1px solid var(--raise); }
   .tile { display: grid; place-items: center; font-family: var(--display); font-weight: 700; font-size: calc(var(--cell) * .38); transition: transform .11s ease-out; will-change: transform; }
   .tile.new { animation: pop .16s ease-out; }
   .tile.merged { animation: bump .16s ease-out; }
@@ -43,7 +45,7 @@
   var tiles = [], nextId = 1, score = 0, prev = null, won = false, over = false, cell = 60, nodes = {};
 
   // Colour ramp: graphite → violet → cyan → lime, with dark text on bright tiles.
-  var RAMP = { 2: ['#1d2024', '#c6ccd2'], 4: ['#262a2f', '#e2e6ea'], 8: ['#3a3170', '#fff'], 16: ['#4b3fa0', '#fff'], 32: ['#6556d6', '#fff'], 64: ['#8b7dff', '#0a0b0c'], 128: ['#1e6f80', '#fff'], 256: ['#2a9bb3', '#0a0b0c'], 512: ['#3ee6ff', '#0a0b0c'], 1024: ['#9ee63a', '#0a0b0c'], 2048: ['#c8ff2e', '#0a0b0c'] };
+  var RAMP = { 2: ['var(--raise)', 'var(--text)'], 4: ['var(--raise2)', 'var(--text)'], 8: ['#3a3170', '#fff'], 16: ['#4b3fa0', '#fff'], 32: ['#6556d6', '#fff'], 64: ['#8b7dff', '#0a0b0c'], 128: ['#1e6f80', '#fff'], 256: ['#2a9bb3', '#0a0b0c'], 512: ['#3ee6ff', '#0a0b0c'], 1024: ['#9ee63a', '#0a0b0c'], 2048: ['#c8ff2e', '#0a0b0c'] };
   function color(v) { return RAMP[v] || ['#ffffff', '#0a0b0c']; }
 
   function fit() {

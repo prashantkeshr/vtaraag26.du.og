@@ -1,9 +1,11 @@
 <!doctype html>
-<html lang="en" data-voltara-game>
+<html lang="en" data-voltara-game data-vt-theme="ocean">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>Memory Field — VOLTARA</title>
+<link rel="canonical" href="https://voltara.dhurta.com/games/memory-field/" />
+<script src="../_shared/themes.js"></script>
 <link rel="stylesheet" href="../_shared/vt.css" />
 <style>
   .board { display: grid; gap: clamp(5px, 1.2vmin, 10px); width: var(--size); aspect-ratio: 1; }
@@ -11,11 +13,11 @@
   .card .in { position: absolute; inset: 0; transition: transform .32s cubic-bezier(.2,.7,.2,1); transform-style: preserve-3d; }
   .card.open .in, .card.done .in { transform: rotateY(180deg); }
   .face { position: absolute; inset: 0; border-radius: 6px; backface-visibility: hidden; -webkit-backface-visibility: hidden; display: grid; place-items: center; border: 1px solid var(--line2); }
-  .back { background: #0f1113 repeating-linear-gradient(45deg, transparent 0 6px, rgba(255,255,255,.025) 6px 7px); }
-  .back::after { content: ''; width: 22%; height: 22%; border: 1px solid #353b42; transform: rotate(45deg); }
-  .front { background: #15181b; transform: rotateY(180deg); }
+  .back { background: var(--well) repeating-linear-gradient(45deg, transparent 0 6px, color-mix(in srgb, var(--hi) 2.5%, transparent) 6px 7px); }
+  .back::after { content: ''; width: 22%; height: 22%; border: 1px solid var(--line2); transform: rotate(45deg); }
+  .front { background: var(--raise); transform: rotateY(180deg); }
   .front svg { width: 58%; height: 58%; }
-  .card.done .front { border-color: rgba(200,255,46,.5); background: rgba(200,255,46,.06); }
+  .card.done .front { border-color: color-mix(in srgb, var(--lime) 50%, transparent); background: color-mix(in srgb, var(--lime) 6%, transparent); }
   .card.done { opacity: .7; }
   .card:focus-visible .back { outline: 2px solid var(--lime); outline-offset: 2px; }
   .size { display: flex; gap: 8px; }
@@ -41,8 +43,7 @@
 (function () {
   var board = VT.$('#board'), ov = VT.$('#ov'), stage = VT.$('#stage');
   var el = { pairs: VT.$('#pairs'), moves: VT.$('#moves'), time: VT.$('#time'), best: VT.$('#best') };
-  var COLORS = ['#c8ff2e', '#8b7dff', '#3ee6ff', '#ffb547'];
-  var NAMES = ['lime', 'violet', 'cyan', 'amber'];
+  var COLORS = ['var(--lime)', 'var(--violet)', 'var(--cyan)', 'var(--amber)'];
   var SHAPES = {
     circle: '<circle cx="50" cy="50" r="34" fill="C"/>',
     square: '<rect x="18" y="18" width="64" height="64" fill="C"/>',
@@ -55,7 +56,10 @@
     frame: '<rect x="16" y="16" width="68" height="68" fill="none" stroke="C" stroke-width="12"/>',
   };
   var KINDS = [];
-  Object.keys(SHAPES).forEach(function (shape) { COLORS.forEach(function (c, ci) { KINDS.push({ shape: shape, color: c, label: NAMES[ci] + ' ' + shape }); }); });
+  // Each shape comes plain and with a centre dot, so no pair is ever told apart by colour alone.
+  Object.keys(SHAPES).forEach(function (shape, i) {
+    KINDS.push({ shape: shape, color: COLORS[i % 4], label: shape }, { shape: shape, color: COLORS[(i + 1) % 4], dot: true, label: 'dotted ' + shape });
+  });
 
   var size = 4, cards, open, moves, matched, t0, timer, lock;
 
@@ -83,7 +87,7 @@
       b.className = 'card';
       b.dataset.i = i;
       b.setAttribute('aria-label', 'Hidden card ' + (i + 1));
-      b.innerHTML = '<div class="in"><div class="face back"></div><div class="face front"><svg viewBox="0 0 100 100" aria-hidden="true">' + SHAPES[c.k.shape].replace(/C/g, c.k.color) + '</svg></div></div>';
+      b.innerHTML = '<div class="in"><div class="face back"></div><div class="face front"><svg viewBox="0 0 100 100" aria-hidden="true">' + SHAPES[c.k.shape].replace(/"C"/g, '"' + c.k.color + '"') + (c.k.dot ? '<circle cx="50" cy="50" r="11" fill="var(--well)" stroke="var(--text)" stroke-width="5"/>' : '') + '</svg></div></div>';
       board.appendChild(b);
       c.el = b;
     });

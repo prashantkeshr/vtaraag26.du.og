@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en" data-voltara-game data-vt-theme="felt">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Reversi — VOLTARA</title>
+<link rel="canonical" href="https://voltara.dhurta.com/games/reversi/" />
+<script src="../_shared/themes.js"></script>
+<link rel="stylesheet" href="../_shared/vt.css" />
+<style>
+  .board { display: grid; grid-auto-rows: minmax(0, 1fr); grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 2px; width: var(--size); height: var(--size); padding: 2px; border-radius: 6px; background: var(--line); }
+  .c { padding: 0; border: 0; border-radius: 1px; background: var(--raise2); display: grid; place-items: center; }
+  .c i { width: 80%; height: 80%; border-radius: 50%; transition: background .25s, transform .25s; box-shadow: 0 2px 5px rgba(0, 0, 0, .4); }
+  .c .p1 { background: #15181a; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25), 0 2px 5px rgba(0, 0, 0, .4); } .c .p2 { background: #f7f5ee; }
+  .c.can::after { content: ''; width: 24%; height: 24%; border-radius: 50%; background: var(--lime); opacity: .75; }
+  .c.last { background: var(--line2); }
+  .c:focus-visible { outline-offset: -3px; }
+</style>
+</head>
+<body>
+<div class="vt-app">
+  <div class="vt-hud">
+    <div class="vt-stat accent"><b>Turn</b><span id="turn">Black</span></div>
+    <div class="vt-stat"><b>Black</b><span id="s1">2</span></div>
+    <div class="vt-stat"><b>White</b><span id="s2">2</span></div>
+    <div class="vt-spacer"></div>
+    <button class="vt-btn vt-btn--sm" id="undo">Undo</button>
+    <button class="vt-btn vt-btn--sm" id="new">New</button>
+  </div>
+  <div class="vt-stage" id="stage">
+    <div class="vt-center"><div class="vt-wrap"><div class="board" id="board" role="group" aria-label="Reversi board"></div><div class="vt-msg" id="msg" role="status"></div></div></div>
+    <div class="vt-overlay" id="ov" hidden></div>
+  </div>
+</div>
+<script src="../_shared/vt.js"></script>
+<script>
+(function () {
+  var $ = VT.$, board = $('#board'), ov = $('#ov'), cells = [];
+  var g, turn, hist, ai, busy, last, note = '', token = 0;
+  var W = [120, -20, 20, 5, 5, 20, -20, 120, -20, -40, -5, -5, -5, -5, -40, -20, 20, -5, 15, 3, 3, 15, -5, 20, 5, -5, 3, 3, 3, 3, -5, 5, 5, -5, 3, 3, 3, 3, -5, 5, 20, -5, 15, 3, 3, 15, -5, 20, -20, -40, -5, -5, -5, -5, -40, -20, 120, -20, 20, 5, 5, 20, -20, 120];
+  for (var i = 0; i < 64; i++) { (function (i) { var b = document.createElement('button'); b.className = 'c'; b.addEventListener('click', function () { if (!busy && ov.hidden && flips(g, i, turn).length) go(i); }); board.appendChild(b); cells.push(b); })(i); }
+  function fit() { var r = $('#stage').getBoundingClientRect(); board.style.setProperty('--size', Math.floor(Math.min(r.width - 20, r.height - 60, 720)) + 'px'); }
+  new ResizeObserver(fit).observe($('#stage')); fit();
+
+  function flips(a, i, me) {
+    if (a[i]) return [];
+    var out = [], x = i & 7, y = i >> 3;
+    for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++) {
+      if (!dx && !dy) continue;
+      var run = [], nx = x + dx, ny = y + dy;
+      while (nx >= 0 && nx < 8 && ny >= 0 && ny < 8 && a[ny * 8 + nx] === 3 - me) { run.push(ny * 8 + nx); nx += dx; ny += dy; }
+      if (run.length && nx >= 0 && nx < 8 && ny >= 0 && ny < 8 && a[ny * 8 + nx] === me) out = out.concat(run);
+    }
+    return out;
+  }
+  function moves(a, me) { var o = []; for (var i = 0; i < 64; i++) if (!a[i] && flips(a, i, me).length) o.push(i); return o; }
+  function put(a, i, me) { var n = a.slice(); flips(a, i, me).forEach(function (f) { n[f] = me; }); n[i] = me; return n; }
+  function count(a, p) { return a.filter(function (v) { return v === p; }).length; }
+  function evalu(a, me) {
+    var v = 0, e = 0;
+    for (var i = 0; i < 64; i++) { if (!a[i]) e++; else v += a[i] === me ? W[i] : -W[i]; }
+    if (e < 10) return (count(a, me) - count(a, 3 - me)) * 30 + v / 4;
+    return v + 6 * (moves(a, me).length - moves(a, 3 - me).length);
+  }
+  function search(a, me, d, al, be, passed) {
+    var ms = moves(a, me);
+    if (!ms.length) { if (passed) return (count(a, me) - count(a, 3 - me)) * 1000; return -search(a, 3 - me, d, -be, -al, true); }
+    if (d === 0) return evalu(a, me);
+    ms.sort(function (p, q) { return W[q] - W[p]; });
+    for (var i = 0; i < ms.length; i++) { var v = -search(put(a, ms[i], me), 3 - me, d - 1, -be, -al, false); if (v >= be) return v; if (v > al) al = v; }
+    return al;
+  }
+  function choose(l) { var best = -Infinity, pick; moves(g, turn).forEach(function (m) { var v = -search(put(g, m, turn), 3 - turn, [0, 0, 2, 4][l], -Infinity, Infinity) + Math.random() * [0, 80, 12, 2][l]; if (v > best) { best = v; pick = m; } }); return pick; }
+
+  function render() {
+    var ms = busy ? [] : moves(g, turn);
+    cells.forEach(function (c, i) {
+      c.className = 'c' + (ms.indexOf(i) !== -1 ? ' can' : '') + (i === last ? ' last' : '');
+      if (g[i]) { if (!c.firstChild) c.appendChild(document.createElement('i')); c.firstChild.className = 'p' + g[i]; } else c.innerHTML = '';
+      c.setAttribute('aria-label', 'abcdefgh'[i & 7] + ((i >> 3) + 1) + (g[i] ? (g[i] === 1 ? ' black' : ' white') : ms.indexOf(i) !== -1 ? ', legal move' : ' empty'));
+    });
+    $('#turn').textContent = turn === 1 ? 'Black' : 'White'; $('#s1').textContent = count(g, 1); $('#s2').textContent = count(g, 2);
+    $('#undo').disabled = !hist.length || busy;
+    $('#msg').textContent = busy ? 'Computer is thinking…' : note;
+  }
+  function go(i) {
+    hist.push({ g: g, turn: turn, last: last }); g = put(g, i, turn); last = i; note = '';
+    VT.beep(420, 0.06, 'triangle', 0.06);
+    turn = 3 - turn;
+    if (!moves(g, turn).length) { turn = 3 - turn; if (!moves(g, turn).length) { render(); return setTimeout(end, 700); } note = (turn === 1 ? 'White' : 'Black') + ' has no move and passes.'; }
+    render();
+    if (ai && turn === 2) { busy = true; render(); var my = ++token; setTimeout(function () { if (my !== token) return; var m = choose(ai); busy = false; go(m); }, 480); }
+  }
+  function end() {
+    var a = count(g, 1), b = count(g, 2);
+    if (ai && a > b) VT.submit(a - b, { key: 'margin' });
+    VT.overlay(ov, { eyebrow: 'No moves left', title: a === b ? 'Draw' : ai ? (a > b ? 'You win' : 'Computer wins') : a > b ? 'Black wins' : 'White wins', stats: [['Black', a], ['White', b], ['Best margin', VT.getBest('margin') || '–', true]], button: 'New game', onAction: menu });
+  }
+  function start(l) { token++; ai = l; g = []; for (var i = 0; i < 64; i++) g.push(0); g[27] = g[36] = 2; g[28] = g[35] = 1; turn = 1; hist = []; last = -1; busy = false; note = ''; render(); }
+  function menu() { VT.menu(ov, { eyebrow: 'Play free', title: 'Reversi', sub: 'Trap your opponent’s discs between two of yours to flip them. Corners can never be flipped back.', options: [
+    { label: 'Computer · Easy', onAction: function () { start(1); } }, { label: 'Medium', onAction: function () { start(2); } }, { label: 'Hard', onAction: function () { start(3); } }, { label: '2 players', onAction: function () { start(0); } }] }); }
+  $('#undo').addEventListener('click', function () { if (busy || !hist.length) return; var h = hist.pop(); while (ai && h.turn === 2 && hist.length) h = hist.pop(); g = h.g; turn = h.turn; last = h.last; note = ''; render(); });
+  $('#new').addEventListener('click', menu);
+  start(0); menu();
+  if (VT.preview) setTimeout(function () { ai = 0; for (var k = 0; k < 26; k++) if (moves(g, turn).length) go(choose(2)); }, 60);
+  VT.ready();
+})();
+</script>
+</body>
+</html>

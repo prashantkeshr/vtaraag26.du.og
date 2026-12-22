@@ -8,7 +8,7 @@ export default defineConfig(({ mode }) => {
   const base = env.VITE_BASE || '/';
   return {
     base,
-    plugins: [react(), staticPages(env.VITE_SITE_URL ?? '')],
+    plugins: [react(), staticPages(env.VITE_SITE_URL ?? '', env.VITE_GOOGLE_VERIFICATION ?? '')],
     build: {
       target: 'es2020',
       cssCodeSplit: true,

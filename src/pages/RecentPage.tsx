@@ -4,13 +4,15 @@ import { GameArt } from '../components/GameArt';
 import { EmptyState } from '../components/States';
 import { categoryName } from '../data/categories';
 import { useDocumentMeta } from '../hooks/useDocumentMeta';
+import { staticMeta } from '../lib/seo';
 import { useLocalState } from '../hooks/useLocalState';
 import { formatPlaytime, timeAgo } from '../lib/format';
 import { recentlyPlayed } from '../lib/recommend';
 import { store } from '../lib/storage';
+import { gameUrl } from '../lib/routes';
 
 export default function RecentPage() {
-  useDocumentMeta({ title: 'Recently Played — VOLTARA', description: 'Your recently played games on this device.', path: '/recent' });
+  useDocumentMeta(staticMeta.recent);
   const state = useLocalState();
   const list = recentlyPlayed(state, 100);
 
@@ -40,7 +42,7 @@ export default function RecentPage() {
             const r = state.history[g.slug];
             return (
               <li key={g.slug} className="history__row">
-                <Link to={`/games/${g.slug}`} className="history__link">
+                <Link to={gameUrl(g.slug)} className="history__link">
                   <GameArt game={g} className="history__art" />
                   <span className="history__text">
                     <span className="history__title">{g.title}</span>
@@ -65,7 +67,7 @@ export default function RecentPage() {
           title="NOTHING PLAYED YET"
           body="Your recently played games will appear here."
           action={
-            <Link to="/discover" className="btn btn--primary">
+            <Link to="/discover/" className="btn btn--primary">
               DISCOVER GAMES
             </Link>
           }

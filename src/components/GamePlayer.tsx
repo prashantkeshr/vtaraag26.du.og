@@ -262,7 +262,7 @@ export function GamePlayer({ game, focus, onFocusChange, onStarted, onReport }: 
                       <button type="button" className="btn btn--primary" onClick={() => setPhase('checking')}>
                         <RotateCcw size={16} aria-hidden="true" /> RETRY
                       </button>
-                      <Link to="/discover?playable=1" className="btn">
+                      <Link to="/discover/?playable=1" className="btn">
                         <Library size={16} aria-hidden="true" /> Return to library
                       </Link>
                     </>
@@ -286,7 +286,7 @@ export function GamePlayer({ game, focus, onFocusChange, onStarted, onReport }: 
                       <button type="button" className="btn" onClick={onReport}>
                         <Flag size={16} aria-hidden="true" /> Report problem
                       </button>
-                      <Link to="/discover" className="btn">
+                      <Link to="/discover/" className="btn">
                         <Library size={16} aria-hidden="true" /> Return to library
                       </Link>
                     </>
@@ -342,7 +342,7 @@ function Poster({ game, canEmbed, blockedOffline, onPlay, onOpen }: { game: Game
         {soon ? (
           <div className="poster__actions">
             <span className="chip chip--soon">COMING SOON</span>
-            <Link to="/discover?playable=1" className="btn">
+            <Link to="/discover/?playable=1" className="btn">
               <Library size={16} aria-hidden="true" /> Browse playable games
             </Link>
           </div>

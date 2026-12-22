@@ -1,21 +1,23 @@
 <!doctype html>
-<html lang="en" data-voltara-game>
+<html lang="en" data-voltara-game data-vt-theme="ocean">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>Signal Switch — VOLTARA</title>
+<link rel="canonical" href="https://voltara.dhurta.com/games/signal-switch/" />
+<script src="../_shared/themes.js"></script>
 <link rel="stylesheet" href="../_shared/vt.css" />
 <style>
-  .board { display: grid; width: var(--size); aspect-ratio: 1; border: 1px solid var(--line); border-radius: 6px; background: #0b0c0e; overflow: hidden; }
-  .tile { border: 0; padding: 0; background: none; border-right: 1px solid rgba(255,255,255,.03); border-bottom: 1px solid rgba(255,255,255,.03); position: relative; }
-  .tile:hover { background: rgba(255,255,255,.025); }
+  .board { display: grid; width: var(--size); aspect-ratio: 1; border: 1px solid var(--line); border-radius: 6px; background: var(--well); overflow: hidden; }
+  .tile { border: 0; padding: 0; background: none; border-right: 1px solid color-mix(in srgb, var(--hi) 3%, transparent); border-bottom: 1px solid color-mix(in srgb, var(--hi) 3%, transparent); position: relative; }
+  .tile:hover { background: color-mix(in srgb, var(--hi) 2.5%, transparent); }
   .tile svg { position: absolute; inset: 0; width: 100%; height: 100%; transition: transform .16s cubic-bezier(.2,.7,.2,1); }
-  .tile .ln { stroke: #353b42; stroke-width: 9; stroke-linecap: round; fill: none; transition: stroke .15s; }
-  .tile.on .ln { stroke: #c8ff2e; filter: drop-shadow(0 0 4px rgba(200,255,46,.6)); }
-  .tile .node { fill: #0b0c0e; stroke: #5d656d; stroke-width: 5; }
-  .tile.on .node { stroke: #c8ff2e; fill: rgba(200,255,46,.25); }
-  .tile .core { fill: #c8ff2e; }
-  .board.solved { border-color: #c8ff2e; box-shadow: 0 0 40px rgba(200,255,46,.15); }
+  .tile .ln { stroke: var(--line2); stroke-width: 9; stroke-linecap: round; fill: none; transition: stroke .15s; }
+  .tile.on .ln { stroke: var(--lime); filter: drop-shadow(0 0 4px color-mix(in srgb, var(--lime) 60%, transparent)); }
+  .tile .node { fill: var(--well); stroke: var(--dim); stroke-width: 5; }
+  .tile.on .node { stroke: var(--lime); fill: color-mix(in srgb, var(--lime) 25%, transparent); }
+  .tile .core { fill: var(--lime); }
+  .board.solved { border-color: var(--lime); box-shadow: 0 0 40px color-mix(in srgb, var(--lime) 15%, transparent); }
   .tile:focus-visible { outline: 2px solid var(--lime); outline-offset: -2px; }
 </style>
 </head>
@@ -102,7 +104,7 @@
     if (m & S) p += '<line class="ln" x1="50" y1="50" x2="50" y2="100"/>';
     if (m & W) p += '<line class="ln" x1="50" y1="50" x2="0" y2="50"/>';
     var deg = [N, E, S, W].filter(function (b) { return m & b; }).length;
-    if (i === src) p += '<circle class="core" cx="50" cy="50" r="18"/><circle cx="50" cy="50" r="7" fill="#0b0c0e"/>';
+    if (i === src) p += '<circle class="core" cx="50" cy="50" r="18"/><circle cx="50" cy="50" r="7" fill="var(--well)"/>';
     else if (deg === 1) p += '<rect class="node" x="32" y="32" width="36" height="36" rx="4"/>';
     return '<svg viewBox="0 0 100 100" aria-hidden="true">' + p + '</svg>';
   }

@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en" data-voltara-game data-vt-theme="ocean">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Four in a Row — VOLTARA</title>
+<link rel="canonical" href="https://voltara.dhurta.com/games/four-in-a-row/" />
+<script src="../_shared/themes.js"></script>
+<link rel="stylesheet" href="../_shared/vt.css" />
+<style>
+  .board { position: relative; display: grid; grid-auto-rows: minmax(0, 1fr); grid-template-columns: repeat(7, minmax(0, 1fr)); width: var(--w); height: calc(var(--w) * 6 / 7); padding: 0; border-radius: 12px; background: var(--raise2); border: 2px solid var(--line2); overflow: hidden; }
+  .col { display: grid; grid-template-rows: repeat(6, 1fr); padding: 0; border: 0; background: none; border-radius: 0; }
+  .col:hover { background: color-mix(in srgb, var(--hi) 7%, transparent); }
+  .col:focus-visible { outline-offset: -3px; }
+  .h { display: grid; place-items: center; }
+  .h i { width: 80%; aspect-ratio: 1; border-radius: 50%; background: var(--bg); box-shadow: inset 0 3px 8px rgba(0, 0, 0, .35); position: relative; }
+  .h.p1 i { background: var(--red); } .h.p2 i { background: var(--amber); }
+  .h.p1 i, .h.p2 i { box-shadow: inset 0 0 0 calc(var(--w) / 90) rgba(0, 0, 0, .18); }
+  .h.p2 i::after { content: ''; position: absolute; inset: 34%; border-radius: 50%; background: rgba(0, 0, 0, .25); }
+  .h.new i { animation: fall .32s cubic-bezier(.5, 0, .9, .6); }
+  @keyframes fall { from { transform: translateY(calc(var(--drop) * -115%)); } }
+  .h.win i { outline: 4px solid var(--hi); }
+</style>
+</head>
+<body>
+<div class="vt-app">
+  <div class="vt-hud">
+    <div class="vt-stat accent"><b>Turn</b><span id="turn">Red</span></div>
+    <div class="vt-stat"><b>Red</b><span id="s1">0</span></div>
+    <div class="vt-stat"><b id="n2">Yellow</b><span id="s2">0</span></div>
+    <div class="vt-spacer"></div>
+    <button class="vt-btn vt-btn--sm" id="undo">Undo</button>
+    <button class="vt-btn vt-btn--sm" id="new">New</button>
+  </div>
+  <div class="vt-stage" id="stage">
+    <div class="vt-center"><div class="vt-wrap"><div class="board" id="board" role="group" aria-label="Four in a row board"></div><div class="vt-msg" id="msg" role="status"></div></div></div>
+    <div class="vt-overlay" id="ov" hidden></div>
+  </div>
+</div>
+<script src="../_shared/vt.js"></script>
+<script>
+(function () {
+  var $ = VT.$, board = $('#board'), ov = $('#ov');
+  var g, turn, hist, ai, busy, over, wins = [0, 0], token = 0, starter = 1, cols = [], holes = [];
+  // Every possible line of four, precomputed.
+  var LINES = [];
+  for (var y = 0; y < 6; y++) for (var x = 0; x < 7; x++) [[1, 0], [0, 1], [1, 1], [1, -1]].forEach(function (d) {
+    var ex = x + 3 * d[0], ey = y + 3 * d[1];
+    if (ex < 7 && ey >= 0 && ey < 6) LINES.push([0, 1, 2, 3].map(function (k) { return (y + k * d[1]) * 7 + x + k * d[0]; }));
+  });
+  for (var c = 0; c < 7; c++) { (function (c) {
+    var b = document.createElement('button'); b.className = 'col'; b.setAttribute('aria-label', 'Drop in column ' + (c + 1));
+    b.addEventListener('click', function () { if (!busy && !over && ov.hidden) drop(c); });
+    for (var r = 0; r < 6; r++) { var h = document.createElement('span'); h.className = 'h'; h.innerHTML = '<i></i>'; b.appendChild(h); holes[r * 7 + c] = h; }
+    board.appendChild(b); cols.push(b);
+  })(c); }
+  function fit() { var r = $('#stage').getBoundingClientRect(); board.style.setProperty('--w', Math.floor(Math.min(r.width - 24, (r.height - 70) * 7 / 6, 760)) + 'px'); }
+  new ResizeObserver(fit).observe($('#stage')); fit();
+
+  function row(a, c) { for (var r = 5; r >= 0; r--) if (!a[r * 7 + c]) return r; return -1; }
+  function line(a) { for (var i = 0; i < LINES.length; i++) { var l = LINES[i], v = a[l[0]]; if (v && a[l[1]] === v && a[l[2]] === v && a[l[3]] === v) return l; } return null; }
+  function heur(a, me) {
+    var v = 0;
+    for (var i = 0; i < LINES.length; i++) { var l = LINES[i], m = 0, o = 0; for (var k = 0; k < 4; k++) { if (a[l[k]] === me) m++; else if (a[l[k]]) o++; } if (!o) v += [0, 1, 6, 30][m]; else if (!m) v -= [0, 1, 6, 30][o]; }
+    for (var r = 0; r < 6; r++) { if (a[r * 7 + 3] === me) v += 3; else if (a[r * 7 + 3]) v -= 3; }
+    return v;
+  }
+  var ORDER = [3, 2, 4, 1, 5, 0, 6];
+  function search(a, me, d, al, be) {
+    if (line(a)) return -10000 - d;
+    if (d === 0) return heur(a, me);
+    var any = false;
+    for (var i = 0; i < 7; i++) { var c = ORDER[i], r = row(a, c); if (r < 0) continue; any = true; a[r * 7 + c] = me; var v = -search(a, 3 - me, d - 1, -be, -al); a[r * 7 + c] = 0; if (v >= be) return v; if (v > al) al = v; }
+    return any ? al : 0;
+  }
+  function choose(level) {
+    var best = -Infinity, pick = [];
+    ORDER.forEach(function (c) {
+      var r = row(g, c); if (r < 0) return;
+      g[r * 7 + c] = turn; var v = -search(g, 3 - turn, [0, 1, 3, 6][level], -Infinity, Infinity) + Math.random() * [0, 14, 3, 0.5][level]; g[r * 7 + c] = 0;
+      if (v > best) { best = v; pick = [c]; } else if (v === best) pick.push(c);
+    });
+    return pick[0];
+  }
+  function render(fresh) {
+    var w = line(g);
+    holes.forEach(function (h, i) { h.className = 'h' + (g[i] ? ' p' + g[i] : '') + (i === fresh ? ' new' : '') + (w && w.indexOf(i) !== -1 ? ' win' : ''); if (i === fresh) h.style.setProperty('--drop', (i / 7 | 0) + 1); });
+    $('#turn').textContent = turn === 1 ? 'Red' : 'Yellow'; $('#s1').textContent = wins[0]; $('#s2').textContent = wins[1];
+    $('#undo').disabled = !hist.length || busy || over;
+    $('#msg').textContent = busy ? 'Computer is thinking…' : over ? '' : ai && turn === 1 ? 'Your turn: pick a column' : '';
+  }
+  function drop(c) {
+    var r = row(g, c); if (r < 0) return;
+    var i = r * 7 + c; hist.push(i); g[i] = turn; turn = 3 - turn;
+    VT.beep(200 + r * 40, 0.08, 'triangle', 0.07);
+    over = !!line(g) || hist.length === 42;
+    if (over && line(g)) wins[2 - turn]++;
+    render(i);
+    if (over) return setTimeout(end, 900);
+    if (ai && turn === 2) think();
+  }
+  function think() { busy = true; render(); var my = ++token; setTimeout(function () { if (my !== token) return; var c = choose(ai); busy = false; drop(c); }, 420); }
+  function end() {
+    var w = line(g), red = turn === 2;
+    VT.overlay(ov, { eyebrow: w ? 'Four in a row' : 'Board full', title: !w ? 'Draw' : ai ? (red ? 'You win' : 'Computer wins') : red ? 'Red wins' : 'Yellow wins', stats: [['Red', wins[0]], ['Yellow', wins[1]]],
+      button: 'Rematch', onAction: function () { VT.hide(ov); starter = 3 - starter; begin(); }, secondary: { label: 'Change mode', onAction: menu } });
+  }
+  function begin() { token++; g = []; for (var i = 0; i < 42; i++) g.push(0); turn = starter; hist = []; busy = false; over = false; render(); if (ai && turn === 2) think(); }
+  function start(l) { ai = l; wins = [0, 0]; starter = 1; begin(); }
+  function menu() {
+    VT.menu(ov, { eyebrow: 'Play free', title: 'Four in a Row', sub: 'Drop discs and connect four of your colour in any direction before your opponent does.', options: [
+      { label: 'Computer · Easy', onAction: function () { start(1); } }, { label: 'Medium', onAction: function () { start(2); } }, { label: 'Hard', onAction: function () { start(3); } }, { label: '2 players', onAction: function () { start(0); } }] });
+  }
+  $('#undo').addEventListener('click', function () { if (busy || over || !hist.length) return; var n = ai && hist.length > 1 ? 2 : 1; while (n--) { g[hist.pop()] = 0; if (!ai) turn = 3 - turn; } render(); });
+  $('#new').addEventListener('click', menu);
+  window.addEventListener('keydown', function (e) { var n = +e.key; if (n >= 1 && n <= 7 && !busy && !over && ov.hidden) drop(n - 1); });
+  start(0); menu();
+  if (VT.preview) setTimeout(function () { ai = 0; [3, 3, 2, 4, 4, 2, 5, 3, 1, 4, 2, 5, 3, 1, 2].forEach(function (c) { if (!over) drop(c); }); }, 60);
+  VT.ready();
+})();
+</script>
+</body>
+</html>

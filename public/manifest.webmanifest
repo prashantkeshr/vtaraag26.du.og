@@ -1,5 +1,5 @@
 {
-  "name": "VOLTARA — Enter the Game",
+  "name": "VOLTARA: Free Online Games",
   "short_name": "VOLTARA",
   "description": "Instant-play browser games. No account. No waiting. Just play.",
   "start_url": "./",
@@ -16,8 +16,8 @@
     { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml" }
   ],
   "shortcuts": [
-    { "name": "Discover", "url": "./discover" },
-    { "name": "Favorites", "url": "./favorites" },
-    { "name": "Recently Played", "url": "./recent" }
+    { "name": "Discover", "url": "./discover/" },
+    { "name": "Favorites", "url": "./favorites/" },
+    { "name": "Recently Played", "url": "./recent/" }
   ]
 }

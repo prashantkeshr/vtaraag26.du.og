@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en" data-voltara-game data-vt-theme="synth">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Block Drop — VOLTARA</title>
+<link rel="canonical" href="https://voltara.dhurta.com/games/block-drop/" />
+<script src="../_shared/themes.js"></script>
+<link rel="stylesheet" href="../_shared/vt.css" />
+<style>
+  .touch { position: absolute; left: 0; right: 0; bottom: 0; display: none; grid-template-columns: repeat(5, 1fr); gap: 6px; padding: 8px; }
+  .touch button { height: 54px; border: 1px solid var(--line2); border-radius: 10px; background: var(--panel); font-size: 20px; touch-action: none; }
+  .touch button:active { background: var(--raise2); }
+  @media (hover: none) { .touch { display: grid; } #c { height: calc(100% - 70px); } }
+</style>
+</head>
+<body>
+<div class="vt-app">
+  <div class="vt-hud">
+    <div class="vt-stat accent"><b>Score</b><span id="score">0</span></div>
+    <div class="vt-stat"><b>Lines</b><span id="lines">0</span></div>
+    <div class="vt-stat"><b>Level</b><span id="level">1</span></div>
+    <div class="vt-spacer"></div>
+    <div class="vt-stat"><b>Best</b><span id="best">–</span></div>
+  </div>
+  <div class="vt-stage"><canvas class="vt-canvas" id="c" aria-label="Block Drop game area"></canvas>
+    <div class="touch" id="touch"><button data-k="l" aria-label="Left">←</button><button data-k="r" aria-label="Right">→</button><button data-k="t" aria-label="Rotate">⟳</button><button data-k="d" aria-label="Down">↓</button><button data-k="h" aria-label="Drop">⤓</button></div>
+    <div class="vt-overlay" id="ov" hidden></div></div>
+</div>
+<script src="../_shared/vt.js"></script>
+<script>
+(function () {
+  var $ = VT.$, ov = $('#ov'), loop = null, s = null, C = 10, R = 20;
+  var view = VT.canvas($('#c'), function () { draw(); }), ctx = view.ctx;
+  var SH = [[[1, 1, 1, 1]], [[1, 1], [1, 1]], [[0, 1, 0], [1, 1, 1]], [[1, 0, 0], [1, 1, 1]], [[0, 0, 1], [1, 1, 1]], [[0, 1, 1], [1, 1, 0]], [[1, 1, 0], [0, 1, 1]]];
+  var COL = ['#3ee6ff', '#ffb547', '#8b7dff', '#c8ff2e', '#eef0f2', '#ff5c5c', '#5fb6a0'];
+  function rot(m) { return m[0].map(function (_, x) { return m.map(function (r) { return r[x]; }).reverse(); }); }
+  function bag() { if (!s.bag.length) s.bag = VT.shuffle([0, 1, 2, 3, 4, 5, 6]); return s.bag.pop(); }
+  function hit(m, x, y) { for (var r = 0; r < m.length; r++) for (var c = 0; c < m[r].length; c++) if (m[r][c]) { var X = x + c, Y = y + r; if (X < 0 || X >= C || Y >= R || (Y >= 0 && s.g[Y][X])) return true; } return false; }
+  function next() { var k = s.next; s.next = bag(); s.k = k; s.m = SH[k]; s.x = (C - SH[k][0].length) >> 1; s.y = k ? -1 : 0; s.lock = 0; if (hit(s.m, s.x, s.y + (k ? 1 : 0))) end(); }
+  function reset() { s = { g: [], bag: [], score: 0, lines: 0, t: 0, lock: 0, flash: [], ft: 0, das: 0, held: false, canHold: true, over: false }; for (var i = 0; i < R; i++) s.g.push(row()); s.next = bag(); next(); hud(); }
+  function row() { var r = []; for (var i = 0; i < C; i++) r.push(0); return r; }
+  function level() { return 1 + (s.lines / 10 | 0); }
+  function delay() { return Math.max(0.05, 0.8 * Math.pow(0.82, level() - 1)); }
+  function mv(dx) { if (!live()) return; if (!hit(s.m, s.x + dx, s.y)) { s.x += dx; s.lock = 0; VT.beep(300, 0.02, 'triangle', 0.03); } }
+  function live() { return s && loop.running && !s.over && !s.ft; }
+  function spin() { if (!live()) return; var m = rot(s.m), k = [0, -1, 1, -2, 2]; for (var i = 0; i < 5; i++) for (var u = 0; u < 2; u++) if (!hit(m, s.x + k[i], s.y - u)) { s.m = m; s.x += k[i]; s.y -= u; s.lock = 0; VT.beep(420, 0.03, 'triangle', 0.04); return; } }
+  function soft() { if (!live()) return; if (!hit(s.m, s.x, s.y + 1)) { s.y++; s.t = 0; s.score++; hud(); } else s.lock = 1; }
+  function ghost() { var y = s.y; while (!hit(s.m, s.x, y + 1)) y++; return y; }
+  function hard() { if (!live()) return; var y = ghost(); s.score += (y - s.y) * 2; s.y = y; place(); }
+  function place() {
+    for (var r = 0; r < s.m.length; r++) for (var c = 0; c < s.m[r].length; c++) if (s.m[r][c]) { if (s.y + r < 0) return end(); s.g[s.y + r][s.x + c] = s.k + 1; }
+    s.flash = []; s.g.forEach(function (q, i) { if (q.every(Boolean)) s.flash.push(i); });
+    VT.beep(160, 0.05, 'triangle', 0.07);
+    if (s.flash.length) { s.ft = VT.reducedMotion || VT.preview ? 0.001 : 0.22; s.score += [0, 100, 300, 500, 800][s.flash.length] * level(); s.lines += s.flash.length; VT.beep(500 + s.flash.length * 120, 0.18, 'triangle', 0.08); } else next();
+    hud();
+  }
+  function hud() { $('#score').textContent = VT.fmt(s.score); $('#lines').textContent = s.lines; $('#level').textContent = level(); }
+  function bot() { // preview only: simple best-fit placement
+    var best = null; var m = s.m;
+    for (var q = 0; q < 4; q++) { for (var x = -1; x < C; x++) { if (hit(m, x, 0)) continue; var y = 0; while (!hit(m, x, y + 1)) y++; var holes = 0, hgt = 0; for (var c = 0; c < m[0].length; c++) for (var r = m.length - 1; r >= 0; r--) if (m[r][c]) { for (var d = y + r + 1; d < R && !s.g[d][x + c]; d++) holes++; hgt += y + r; break; } var v = hgt / m[0].length * 2 - holes * 6 + m.length; if (!best || v > best.v) best = { v: v, m: m, x: x }; } m = rot(m); }
+    if (best) { s.m = best.m; s.x = best.x; s.y = Math.max(0, s.y); }
+  }
+  function update(dt) {
+    if (s.over) return;
+    if (s.ft) { s.ft -= dt; if (s.ft <= 0) { s.ft = 0; s.g = s.g.filter(function (_, i) { return s.flash.indexOf(i) === -1; }); while (s.g.length < R) s.g.unshift(row()); s.flash = []; next(); } return; }
+    if (VT.preview) { s.pv = (s.pv || 0) + 1; if (s.pv % 14 === 0 && s.pv < 340) { bot(); hard(); } if (s.pv > 340 && s.y < 5) s.y = 5; return; }
+    var d = VT.keys.has('ArrowLeft') || VT.keys.has('KeyA') ? -1 : VT.keys.has('ArrowRight') || VT.keys.has('KeyD') ? 1 : 0;
+    if (d) { s.das += dt; if (s.das > 0.2) { s.das -= 0.045; mv(d); } } else s.das = 0;
+    if (VT.keys.has('ArrowDown') || VT.keys.has('KeyS')) { s.sd = (s.sd || 0) + dt; while (s.sd > 0.04) { s.sd -= 0.04; soft(); } } else s.sd = 0;
+    if (s.over || s.ft) return;
+    if (hit(s.m, s.x, s.y + 1)) { s.lock += dt; if (s.lock > 0.45) place(); }
+    else { s.t += dt; if (s.t >= delay()) { s.t = 0; s.y++; } }
+  }
+  function cell(x, y, u, c, a) { ctx.globalAlpha = a || 1; ctx.fillStyle = c; ctx.beginPath(); ctx.roundRect(x + 1, y + 1, u - 2, u - 2, u * 0.14); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(x + u * 0.16, y + u * 0.13, u * 0.68, u * 0.1); ctx.globalAlpha = 1; }
+  function draw() {
+    ctx.fillStyle = '#07080a'; ctx.fillRect(0, 0, view.w, view.h);
+    var u = Math.floor(Math.min((view.h - 16) / R, (view.w - 16) / (C + 5))), ox = Math.floor((view.w - u * (C + 5)) / 2), oy = Math.floor((view.h - u * R) / 2);
+    ctx.fillStyle = '#0d0f11'; ctx.fillRect(ox, oy, u * C, u * R);
+    ctx.strokeStyle = '#181b1e'; ctx.lineWidth = 1; ctx.beginPath(); for (var i = 1; i < C; i++) { ctx.moveTo(ox + i * u + 0.5, oy); ctx.lineTo(ox + i * u + 0.5, oy + R * u); } for (i = 1; i < R; i++) { ctx.moveTo(ox, oy + i * u + 0.5); ctx.lineTo(ox + C * u, oy + i * u + 0.5); } ctx.stroke();
+    ctx.strokeStyle = '#353b42'; ctx.lineWidth = 2; ctx.strokeRect(ox - 1, oy - 1, u * C + 2, u * R + 2);
+    if (!s) return;
+    s.g.forEach(function (r, y) { r.forEach(function (v, x) { if (v) cell(ox + x * u, oy + y * u, u, s.flash.indexOf(y) !== -1 ? '#ffffff' : COL[v - 1]); }); });
+    if (!s.ft && !s.over) { var g = ghost(); s.m.forEach(function (r, y) { r.forEach(function (v, x) { if (!v) return; if (g !== s.y && g + y >= 0) { ctx.strokeStyle = COL[s.k]; ctx.globalAlpha = 0.55; ctx.lineWidth = 2; ctx.strokeRect(ox + (s.x + x) * u + 3, oy + (g + y) * u + 3, u - 6, u - 6); ctx.globalAlpha = 1; } if (s.y + y >= 0) cell(ox + (s.x + x) * u, oy + (s.y + y) * u, u, COL[s.k]); }); }); }
+    var nx = ox + u * (C + 0.6), n = SH[s.next], q = u * 0.95;
+    ctx.fillStyle = '#8d959e'; ctx.font = '600 ' + Math.max(10, u * 0.45) + 'px sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText('NEXT', nx, oy + 2);
+    n.forEach(function (r, y) { r.forEach(function (v, x) { if (v) cell(nx + x * q, oy + u * 1.1 + y * q, q, COL[s.next]); }); });
+  }
+  loop = VT.loop(update, draw);
+  function best() { var b = VT.getBest(); $('#best').textContent = b === null ? '–' : VT.fmt(b); }
+  function end() { s.over = true; if (VT.preview) return; loop.stop(); var r = VT.submit(s.score); best(); VT.beep(110, 0.4, 'sawtooth', 0.05); VT.overlay(ov, { eyebrow: r.isNew && !r.first ? 'New best' : 'Stacked out', title: VT.fmt(s.score), stats: [['Lines', s.lines], ['Level', level()], ['Best', VT.fmt(r.best), true]], button: 'Play again', onAction: start, hint: 'Enter to restart' }); }
+  function start() { VT.hide(ov); reset(); loop.start(); }
+  window.addEventListener('keydown', function (e) {
+    if (e.repeat || !ov.hidden) return;
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') mv(-1); else if (e.code === 'ArrowRight' || e.code === 'KeyD') mv(1);
+    else if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'KeyX') spin(); else if (e.code === 'Space') hard(); else if (e.code === 'KeyP') pause();
+  });
+  var rep = 0;
+  function stop() { clearInterval(rep); rep = 0; }
+  $('#touch').addEventListener('pointerdown', function (e) { var b = e.target.closest('button'); if (!b) return; e.preventDefault(); var f = { l: function () { mv(-1); }, r: function () { mv(1); }, t: spin, d: soft, h: hard }[b.dataset.k]; f(); stop(); if ('lrd'.indexOf(b.dataset.k) !== -1) { var n = 0; rep = setInterval(function () { if (++n > 2) f(); }, 70); } });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (t) { $('#touch').addEventListener(t, stop); });
+  function pause() { if (loop.running) { loop.stop(); VT.overlay(ov, { eyebrow: 'Paused', title: 'Block Drop', button: 'Resume', onAction: function () { VT.hide(ov); loop.start(); } }); } }
+  VT.onPause(pause);
+  reset(); draw(); best();
+  VT.overlay(ov, { eyebrow: 'Play free', title: 'Block Drop', sub: 'Rotate and place falling blocks to complete lines. Clear four at once for the biggest score. Speed rises every ten lines.', button: 'Start', onAction: start, hint: '← → move · ↑ rotate · Space drop' });
+  VT.ready();
+})();
+</script>
+</body>
+</html>

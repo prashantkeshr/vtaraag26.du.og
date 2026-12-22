@@ -2,6 +2,7 @@ import { Download, Monitor, Moon, ShieldCheck, Trash2 } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useToast } from '../components/Toast';
 import { useDocumentMeta } from '../hooks/useDocumentMeta';
+import { staticMeta } from '../lib/seo';
 import { useLocalState } from '../hooks/useLocalState';
 import { fullscreenSupported } from '../hooks/useFullscreen';
 import { idb } from '../lib/idb';
@@ -43,7 +44,7 @@ function Segmented<T extends string>({ value, options, onChange, label }: { valu
 }
 
 export default function SettingsPage() {
-  useDocumentMeta({ title: 'Settings — VOLTARA', description: 'Appearance, motion, gameplay and privacy settings.', path: '/settings' });
+  useDocumentMeta(staticMeta.settings);
   const { prefs, favorites, history } = useLocalState();
   const toast = useToast();
   const [reports, setReports] = useState<GameReport[]>([]);

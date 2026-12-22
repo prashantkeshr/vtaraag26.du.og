@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en" data-voltara-game data-vt-theme="felt">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Solitaire — VOLTARA</title>
+<link rel="canonical" href="https://voltara.dhurta.com/games/solitaire/" />
+<script src="../_shared/themes.js"></script>
+<link rel="stylesheet" href="../_shared/vt.css" />
+<style>
+  #table { position: absolute; inset: 0; z-index: 0; touch-action: none; }
+  .slot { position: absolute; border: 2px dashed var(--line2); border-radius: 7px; width: var(--cw); height: var(--ch); display: grid; place-items: center; color: var(--line2); font-size: calc(var(--cw) * .5); background: none; padding: 0; }
+  .card { position: absolute; left: 0; top: 0; width: var(--cw); height: var(--ch); border-radius: 7px; background: #fdfcf8; color: #1b1d1f; box-shadow: 0 1px 3px rgba(0, 0, 0, .45); transition: transform .16s ease-out; font-family: var(--display); font-weight: 700; user-select: none; cursor: grab; }
+  .card.drag { transition: none; cursor: grabbing; box-shadow: 0 10px 22px rgba(0, 0, 0, .5); }
+  .card.red { color: #c22a2a; }
+  .card b { position: absolute; left: 7%; top: 3%; font-size: calc(var(--cw) * .32); line-height: 1; display: flex; gap: 2px; align-items: center; letter-spacing: -.04em; }
+  .card svg { fill: currentColor; } .card b svg { width: calc(var(--cw) * .24); height: calc(var(--cw) * .24); }
+  .card > svg { position: absolute; left: 25%; top: 38%; width: 50%; height: 50%; }
+  .card.down { background: var(--violet); cursor: default; }
+  .card.down::after { content: ''; position: absolute; inset: 7%; border: 1px solid rgba(255, 255, 255, .45); border-radius: 5px; background: repeating-linear-gradient(45deg, rgba(255, 255, 255, .14) 0 5px, transparent 5px 10px); }
+  .card.down > * { display: none; }
+  .card.hint { outline: 3px solid var(--lime); }
+</style>
+</head>
+<body>
+<div class="vt-app">
+  <div class="vt-hud">
+    <div class="vt-stat accent"><b>Moves</b><span id="moves">0</span></div>
+    <div class="vt-stat"><b>Time</b><span id="time">0:00</span></div>
+    <div class="vt-stat"><b>Wins</b><span id="wins">0</span></div>
+    <div class="vt-spacer"></div>
+    <button class="vt-btn vt-btn--sm" id="undo">Undo</button>
+    <button class="vt-btn vt-btn--sm" id="hint">Hint</button>
+    <button class="vt-btn vt-btn--sm" id="new">New</button>
+  </div>
+  <div class="vt-stage" id="stage">
+    <div id="table" role="application" aria-label="Klondike solitaire. Tap a card to move it automatically, or drag it."></div>
+    <div class="vt-overlay" id="ov" hidden></div>
+  </div>
+</div>
+<script src="../_shared/vt.js"></script>
+<script>
+(function () {
+  var $ = VT.$, table = $('#table'), ov = $('#ov');
+  var SUIT = ['M50 92C20 66 6 50 6 32 6 17 17 8 28 8c10 0 18 6 22 15C54 14 62 8 72 8c11 0 22 9 22 24 0 18-14 34-44 60z', 'M50 4L88 50 50 96 12 50z', 'M50 4C34 28 8 42 8 63c0 13 10 21 21 21 7 0 13-3 17-8-1 8-4 14-9 20h26c-5-6-8-12-9-20 4 5 10 8 17 8 11 0 21-8 21-21C92 42 66 28 50 4z', 'M50 4a21 21 0 0 0-17 33A21 21 0 1 0 46 71c-1 10-4 18-10 25h28c-6-7-9-15-10-25a21 21 0 1 0 13-34A21 21 0 0 0 50 4z'];
+  var RANK = ['', 'A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'], NAME = ['hearts', 'diamonds', 'spades', 'clubs'];
+  // Piles: 0 stock, 1 waste, 2–5 foundations, 6–12 tableau. Cards: { s, r, up, el }
+  var piles, moves = 0, secs = 0, live = false, hist = [], drawN = 1, cards = [], cw, ch, gx, gy, pos = [], slots = [], autoT = 0;
+  function svg(s) { return '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="' + SUIT[s] + '"/></svg>'; }
+  for (var i = 0; i < 13; i++) { var d = document.createElement(i === 0 ? 'button' : 'div'); d.className = 'slot'; if (i > 1 && i < 6) d.textContent = 'A'; if (i === 0) { d.textContent = '↻'; d.setAttribute('aria-label', 'Recycle the waste pile'); d.addEventListener('click', function () { if (ov.hidden) deal3(); }); } if (i === 1) d.style.display = 'none'; table.appendChild(d); slots.push(d); }
+  for (var s = 0; s < 4; s++) for (var r = 1; r < 14; r++) { var e = document.createElement('div'); e.innerHTML = '<b>' + RANK[r] + svg(s) + '</b>' + svg(s); table.appendChild(e); var c = { s: s, r: r, up: false, el: e }; e._c = c; cards.push(c); }
+
+  function red(c) { return c.s < 2; }
+  function find(c) { for (var p = 0; p < 13; p++) { var k = piles[p].indexOf(c); if (k !== -1) return [p, k]; } }
+  function fits(c, p, n) {
+    var t = piles[p][piles[p].length - 1];
+    if (p > 1 && p < 6) return n === 1 && (t ? t.s === c.s && t.r === c.r - 1 : c.r === 1);
+    if (p > 5) return t ? t.up && red(t) !== red(c) && t.r === c.r + 1 : c.r === 13;
+    return false;
+  }
+  function layout() {
+    var R = $('#stage').getBoundingClientRect(), g = Math.max(4, Math.min(14, R.width * .012));
+    cw = Math.floor(Math.min((R.width - 16 - g * 6) / 7, (R.height - 24) / 5.1, 118)); ch = Math.floor(cw * 1.4);
+    gx = g; gy = 12;
+    var x0 = (R.width - cw * 7 - gx * 6) / 2;
+    table.style.setProperty('--cw', cw + 'px'); table.style.setProperty('--ch', ch + 'px');
+    function X(c) { return x0 + c * (cw + gx); }
+    pos = []; for (var p = 0; p < 13; p++) pos.push(p === 0 ? [X(0), gy] : p === 1 ? [X(1), gy] : p < 6 ? [X(p + 1), gy] : [X(p - 6), gy + ch + 16]);
+    slots.forEach(function (s, p) { s.style.left = pos[p][0] + 'px'; s.style.top = pos[p][1] + 'px'; });
+    draw();
+  }
+  function draw() {
+    if (!piles) return;
+    var H = $('#stage').getBoundingClientRect().height;
+    piles.forEach(function (pl, p) {
+      var y = pos[p][1], dn = pl.filter(function (c) { return !c.up; }).length, up = pl.length - dn;
+      var fd = ch * .13, fu = ch * .29, room = H - y - ch - 8, need = dn * fd + Math.max(0, up - 1) * fu;
+      if (p > 5 && need > room) { var k = room / need; fd *= k; fu *= k; }
+      pl.forEach(function (c, i) {
+        var x = pos[p][0]; if (p === 1) x += Math.max(0, i - Math.max(0, pl.length - drawN)) * cw * .22 * (drawN > 1 ? 1 : 0);
+        c.x = x; c.y = y; if (p > 5) y += c.up ? fu : fd;
+        c.el.className = 'card' + (red(c) ? ' red' : '') + (c.up ? '' : ' down');
+        c.el.style.zIndex = i + 1; c.el.style.transform = 'translate(' + c.x + 'px,' + c.y + 'px)';
+        c.el.setAttribute('aria-label', c.up ? RANK[c.r] + ' of ' + NAME[c.s] : 'Face-down card');
+      });
+    });
+    $('#moves').textContent = moves; $('#wins').textContent = VT.getBest('wins') || 0; $('#undo').disabled = !hist.length;
+  }
+  function save() { hist.push(piles.map(function (p) { return p.map(function (c) { return [c, c.up]; }); })); if (hist.length > 300) hist.shift(); }
+  function move(from, k, to) {
+    save(); var m = piles[from].splice(k); piles[to] = piles[to].concat(m);
+    var t = piles[from][piles[from].length - 1]; if (from > 5 && t) t.up = true;
+    moves++; VT.beep(to < 6 ? 620 : 360, 0.05, 'triangle', 0.05); draw(); after();
+  }
+  function deal3() {
+    if (!piles[0].length && !piles[1].length) return;
+    save();
+    if (piles[0].length) for (var i = 0; i < drawN && piles[0].length; i++) { var c = piles[0].pop(); c.up = true; piles[1].push(c); }
+    else { piles[0] = piles[1].reverse(); piles[1] = []; piles[0].forEach(function (c) { c.up = false; }); }
+    moves++; VT.beep(280, 0.04, 'triangle', 0.05); draw(); after();
+  }
+  function after() {
+    if (piles.slice(2, 6).every(function (p) { return p.length === 13; })) return win();
+    clearTimeout(autoT);
+    // Everything face up and the stock empty: finish automatically.
+    if (live && !piles[0].length && piles[1].length < 2 && piles.slice(6).every(function (p) { return p.every(function (c) { return c.up; }); })) autoT = setTimeout(function () {
+      for (var p = 1; p < 13; p++) { if (p > 1 && p < 6) continue; var k = piles[p].length - 1, c = piles[p][k]; if (!c) continue; for (var f = 2; f < 6; f++) if (fits(c, f, 1)) return move(p, k, f); }
+    }, 130);
+  }
+  function target(c, p, k) {
+    var n = piles[p].length - k, f;
+    for (f = 2; f < 6; f++) if (f !== p && fits(c, f, n)) return f;
+    for (f = 6; f < 13; f++) if (f !== p && fits(c, f, n) && !(c.r === 13 && k === 0 && p > 5)) return f;
+    return -1;
+  }
+  function win() {
+    live = false; VT.submit((VT.getBest('wins') || 0) + 1, { key: 'wins' });
+    var r = VT.submit(secs, { key: 'time', lowerIsBetter: true });
+    VT.beep(660, 0.3, 'triangle', 0.08);
+    VT.overlay(ov, { eyebrow: 'Solved', title: 'You win', stats: [['Moves', moves], ['Time', clock(secs)], ['Best time', clock(r.best), true]], button: 'New deal', onAction: menu });
+  }
+  function clock(s) { return (s / 60 | 0) + ':' + ('0' + s % 60).slice(-2); }
+  setInterval(function () { if (live && ov.hidden && !document.hidden && moves) { secs++; $('#time').textContent = clock(secs); } }, 1000);
+
+  var drag = null;
+  table.addEventListener('pointerdown', function (e) {
+    var el = e.target.closest('.card'); if (!el || drag || !ov.hidden) return;
+    var c = el._c, f = find(c), p = f[0], k = f[1];
+    clearHint();
+    if (p === 0) return deal3();
+    if (!c.up || (p < 6 && k !== piles[p].length - 1)) return;
+    drag = { c: c, p: p, k: k, x: e.clientX, y: e.clientY, m: piles[p].slice(k), moved: false, id: e.pointerId };
+    table.setPointerCapture(e.pointerId);
+  });
+  table.addEventListener('pointermove', function (e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (!drag.moved && Math.hypot(dx, dy) < 6) return;
+    drag.moved = true;
+    drag.m.forEach(function (c, i) { c.el.classList.add('drag'); c.el.style.zIndex = 100 + i; c.el.style.transform = 'translate(' + (c.x + dx) + 'px,' + (c.y + dy) + 'px)'; });
+  });
+  function up(e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    var D = drag; drag = null;
+    var to = -1;
+    if (!D.moved) to = target(D.c, D.p, D.k);
+    else if (e.type === 'pointerup') {
+      var cx = D.c.x + e.clientX - D.x + cw / 2, cy = D.c.y + e.clientY - D.y + ch / 3, best = Infinity;
+      for (var p = 2; p < 13; p++) {
+        if (p === D.p || !fits(D.c, p, D.m.length)) continue;
+        var t = piles[p][piles[p].length - 1], ty = t ? t.y : pos[p][1], q = Math.hypot(pos[p][0] + cw / 2 - cx, p > 5 ? Math.max(0, Math.abs(ty + ch / 2 - cy) - ch * .7) : ty + ch / 2 - cy);
+        if (Math.abs(pos[p][0] + cw / 2 - cx) < cw && q < best && q < ch) { best = q; to = p; }
+      }
+    }
+    if (to !== -1) move(D.p, D.k, to); else { if (!D.moved) VT.beep(150, 0.05, 'triangle', 0.04); draw(); }
+  }
+  table.addEventListener('pointerup', up); table.addEventListener('pointercancel', up);
+
+  function clearHint() { cards.forEach(function (c) { c.el.classList.remove('hint'); }); }
+  function hint() {
+    clearHint();
+    for (var pass = 0; pass < 2; pass++) for (var p = 12; p > 0; p--) {
+      if (p > 1 && p < 6) continue;
+      for (var k = 0; k < piles[p].length; k++) {
+        var c = piles[p][k]; if (!c.up || (p === 1 && k !== piles[p].length - 1)) continue;
+        var t = target(c, p, k); if (t === -1) continue;
+        // Prefer moves that reveal a card or play from the waste; shuffling a run between columns is not progress.
+        if (t > 5 && p > 5 && !(k > 0 && !piles[p][k - 1].up) && k !== 0) continue;
+        return c.el.classList.add('hint');
+      }
+    }
+    var top = piles[0][piles[0].length - 1]; if (top) top.el.classList.add('hint');
+  }
+  function start(n) {
+    drawN = n; var d = VT.shuffle(cards.slice()); d.forEach(function (c) { c.up = false; });
+    piles = []; for (var i = 0; i < 13; i++) piles.push([]);
+    for (i = 0; i < 7; i++) { for (var j = 0; j <= i; j++) piles[6 + i].push(d.pop()); piles[6 + i][i].up = true; }
+    piles[0] = d; moves = 0; secs = 0; hist = []; live = true; $('#time').textContent = '0:00'; clearHint(); layout();
+  }
+  function menu() { VT.menu(ov, { eyebrow: 'Klondike', title: 'Solitaire', sub: 'Build each suit from ace to king. Tap a card to send it to the best spot, or drag it yourself. Undo is unlimited.', options: [{ label: 'Draw 1', onAction: function () { start(1); } }, { label: 'Draw 3', onAction: function () { start(3); } }] }); }
+  $('#undo').addEventListener('click', function () { var h = hist.pop(); if (!h) return; clearTimeout(autoT); clearHint(); piles = h.map(function (p) { return p.map(function (q) { q[0].up = q[1]; return q[0]; }); }); moves++; draw(); });
+  $('#hint').addEventListener('click', hint); $('#new').addEventListener('click', menu);
+  start(1); new ResizeObserver(layout).observe($('#stage')); menu();
+  if (VT.preview) setTimeout(function () {
+    for (var n = 0; n < 60; n++) { var did = false; for (var p = 12; p > 0 && !did; p--) { if (p > 1 && p < 6) continue; for (var k = 0; k < piles[p].length; k++) { var c = piles[p][k]; if (!c.up || (p === 1 && k !== piles[p].length - 1)) continue; var t = target(c, p, k); if (t !== -1 && (t < 6 || p === 1 || (k && !piles[p][k - 1].up))) { move(p, k, t); did = true; break; } } } if (!did) deal3(); }
+    if (!piles[0].length) deal3(); if (!piles[1].length) deal3();
+  }, 60);
+  VT.ready();
+})();
+</script>
+</body>
+</html>

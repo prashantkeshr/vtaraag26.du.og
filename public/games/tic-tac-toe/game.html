@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en" data-voltara-game data-vt-theme="paper">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Tic Tac Toe — VOLTARA</title>
+<link rel="canonical" href="https://voltara.dhurta.com/games/tic-tac-toe/" />
+<script src="../_shared/themes.js"></script>
+<link rel="stylesheet" href="../_shared/vt.css" />
+<style>
+  .board { display: grid; grid-auto-rows: minmax(0, 1fr); grid-template-columns: repeat(3, minmax(0, 1fr)); gap: calc(var(--size) / 46); width: var(--size); height: var(--size); }
+  .c { padding: 0; border: 1px solid var(--line2); border-radius: 10px; background: var(--panel); display: grid; place-items: center; }
+  .c:hover:not(:disabled) { background: var(--raise); }
+  .c svg { width: 62%; height: 62%; overflow: visible; }
+  .c path, .c circle { fill: none; stroke-width: 13; stroke-linecap: round; stroke-dasharray: 300; animation: draw .3s ease-out; }
+  .c .x { stroke: var(--violet); } .c .o { stroke: var(--lime); }
+  .c.win { background: var(--raise2); border-color: var(--text); }
+  @keyframes draw { from { stroke-dashoffset: 300; } to { stroke-dashoffset: 0; } }
+</style>
+</head>
+<body>
+<div class="vt-app">
+  <div class="vt-hud">
+    <div class="vt-stat accent"><b>Turn</b><span id="turn">X</span></div>
+    <div class="vt-stat"><b>X wins</b><span id="sx">0</span></div>
+    <div class="vt-stat"><b>O wins</b><span id="so">0</span></div>
+    <div class="vt-stat"><b>Draws</b><span id="sd">0</span></div>
+    <div class="vt-spacer"></div>
+    <button class="vt-btn vt-btn--sm" id="new">Mode</button>
+  </div>
+  <div class="vt-stage" id="stage">
+    <div class="vt-center"><div class="vt-wrap"><div class="board" id="board" role="group" aria-label="Tic tac toe board"></div><div class="vt-msg" id="msg" role="status"></div></div></div>
+    <div class="vt-overlay" id="ov" hidden></div>
+  </div>
+</div>
+<script src="../_shared/vt.js"></script>
+<script>
+(function () {
+  var $ = VT.$, board = $('#board'), ov = $('#ov'), cells = [], L = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
+  var g, turn, ai, busy, over, score, starter, token = 0;
+  var MARK = { X: '<svg viewBox="0 0 100 100"><path class="x" d="M14 14L86 86M86 14L14 86"/></svg>', O: '<svg viewBox="0 0 100 100"><circle class="o" cx="50" cy="50" r="38"/></svg>' };
+  for (var i = 0; i < 9; i++) { (function (i) { var b = document.createElement('button'); b.className = 'c'; b.addEventListener('click', function () { if (!busy && !over && ov.hidden && !g[i]) go(i); }); board.appendChild(b); cells.push(b); })(i); }
+  function fit() { var r = $('#stage').getBoundingClientRect(); board.style.setProperty('--size', Math.floor(Math.min(r.width - 24, r.height - 70, 560)) + 'px'); }
+  new ResizeObserver(fit).observe($('#stage')); fit();
+  function win(a) { for (var i = 0; i < 8; i++) if (a[L[i][0]] && a[L[i][0]] === a[L[i][1]] && a[L[i][0]] === a[L[i][2]]) return L[i]; return null; }
+  function mm(a, me, d) {
+    if (win(a)) return -10 + d;
+    var best = -99, any = false;
+    for (var i = 0; i < 9; i++) if (!a[i]) { any = true; a[i] = me; best = Math.max(best, -mm(a, me === 'X' ? 'O' : 'X', d + 1)); a[i] = null; }
+    return any ? best : 0;
+  }
+  function choose() {
+    var free = []; g.forEach(function (v, i) { if (!v) free.push(i); });
+    if (Math.random() < [0, 0.6, 0.2, 0][ai]) return free[VT.randInt(0, free.length - 1)];
+    var best = -99, pick = [];
+    free.forEach(function (i) { g[i] = turn; var v = -mm(g, turn === 'X' ? 'O' : 'X', 1); g[i] = null; if (v > best) { best = v; pick = [i]; } else if (v === best) pick.push(i); });
+    return pick[VT.randInt(0, pick.length - 1)];
+  }
+  function render() {
+    var w = win(g);
+    cells.forEach(function (c, i) {
+      if (c.dataset.v !== (g[i] || '')) { c.dataset.v = g[i] || ''; c.innerHTML = g[i] ? MARK[g[i]] : ''; }
+      c.classList.toggle('win', !!w && w.indexOf(i) !== -1); c.disabled = false;
+      c.setAttribute('aria-label', 'Row ' + ((i / 3 | 0) + 1) + ' column ' + (i % 3 + 1) + ': ' + (g[i] || 'empty'));
+    });
+    $('#turn').textContent = turn; $('#sx').textContent = score.X; $('#so').textContent = score.O; $('#sd').textContent = score.D;
+  }
+  function go(i) {
+    g[i] = turn; VT.beep(turn === 'X' ? 420 : 320, 0.07, 'triangle', 0.07);
+    var w = win(g); over = !!w || g.every(Boolean);
+    if (over) {
+      score[w ? turn : 'D']++; render();
+      $('#msg').textContent = !w ? 'Draw. Tap the board for the next round.' : (ai ? (turn === 'X' ? 'You win!' : 'Computer wins.') : turn + ' wins!') + ' Tap the board for the next round.';
+      if (w) VT.beep(660, 0.2, 'triangle', 0.08);
+      var my = ++token;
+      setTimeout(function () { if (my === token) board.addEventListener('click', again); }, 350);
+      return;
+    }
+    turn = turn === 'X' ? 'O' : 'X'; render(); $('#msg').textContent = '';
+    if (ai && turn === 'O') think();
+  }
+  function again() { board.removeEventListener('click', again); starter = starter === 'X' ? 'O' : 'X'; begin(); }
+  function think() { busy = true; var my = ++token; setTimeout(function () { if (my !== token) return; busy = false; go(choose()); }, 380); }
+  function begin() { token++; g = [null, null, null, null, null, null, null, null, null]; turn = starter; over = false; busy = false; render(); $('#msg').textContent = ''; if (ai && turn === 'O') think(); }
+  function start(l) { board.removeEventListener('click', again); ai = l; score = { X: 0, O: 0, D: 0 }; starter = 'X'; begin(); }
+  function menu() { VT.menu(ov, { eyebrow: 'Play free', title: 'Tic Tac Toe', sub: 'Three in a row wins. Play a friend on one screen, or take on the computer. The unbeatable level never loses.', options: [
+    { label: '2 players', onAction: function () { start(0); } }, { label: 'Computer · Easy', onAction: function () { start(1); } }, { label: 'Medium', onAction: function () { start(2); } }, { label: 'Unbeatable', onAction: function () { start(3); } }] }); }
+  $('#new').addEventListener('click', menu);
+  start(0); menu();
+  if (VT.preview) setTimeout(function () { ai = 0; [4, 0, 2, 6, 3, 5].forEach(go); }, 60);
+  VT.ready();
+})();
+</script>
+</body>
+</html>

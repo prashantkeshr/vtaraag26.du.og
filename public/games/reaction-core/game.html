@@ -1,29 +1,31 @@
 <!doctype html>
-<html lang="en" data-voltara-game>
+<html lang="en" data-voltara-game data-vt-theme="volt">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>Reaction Core — VOLTARA</title>
+<link rel="canonical" href="https://voltara.dhurta.com/games/reaction-core/" />
+<script src="../_shared/themes.js"></script>
 <link rel="stylesheet" href="../_shared/vt.css" />
 <style>
   .pad { position: absolute; inset: 0; display: grid; place-items: center; cursor: pointer; transition: background .08s; }
   .core { position: relative; width: min(52vmin, 360px); aspect-ratio: 1; display: grid; place-items: center; }
-  .core .ring { position: absolute; inset: 0; border-radius: 50%; border: 2px solid #25292e; }
+  .core .ring { position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--line); }
   .core .ring:nth-child(2) { inset: 12%; border-style: dashed; }
   .core .ring:nth-child(3) { inset: 26%; }
-  .core .dot { width: 34%; aspect-ratio: 1; border-radius: 50%; background: #1b1e22; border: 2px solid #353b42; transition: background .06s, box-shadow .06s; }
+  .core .dot { width: 34%; aspect-ratio: 1; border-radius: 50%; background: var(--raise); border: 2px solid var(--line2); transition: background .06s, box-shadow .06s; }
   .label { position: absolute; bottom: -64px; left: 50%; transform: translateX(-50%); text-align: center; white-space: nowrap; }
   .label .big { font-family: var(--display); font-size: clamp(26px, 6vmin, 44px); font-weight: 700; letter-spacing: -.02em; }
   .label .small { font-family: var(--mono); font-size: 11px; letter-spacing: .2em; color: var(--muted); text-transform: uppercase; margin-top: 4px; }
-  .pad.wait .dot { background: #3a1f22; border-color: #ff5c5c; }
-  .pad.wait .ring { border-color: rgba(255,92,92,.3); }
-  .pad.go { background: rgba(200,255,46,.06); }
-  .pad.go .dot { background: #c8ff2e; border-color: #c8ff2e; box-shadow: 0 0 60px rgba(200,255,46,.7); }
-  .pad.go .ring { border-color: rgba(200,255,46,.45); }
-  .pad.early .dot { background: #ff5c5c; }
+  .pad.wait .dot { background: #3a1f22; border-color: var(--red); }
+  .pad.wait .ring { border-color: color-mix(in srgb, var(--red) 30%, transparent); }
+  .pad.go { background: color-mix(in srgb, var(--lime) 6%, transparent); }
+  .pad.go .dot { background: var(--lime); border-color: var(--lime); box-shadow: 0 0 60px color-mix(in srgb, var(--lime) 70%, transparent); }
+  .pad.go .ring { border-color: color-mix(in srgb, var(--lime) 45%, transparent); }
+  .pad.early .dot { background: var(--red); }
   .rounds { position: absolute; top: 16px; right: 16px; display: flex; gap: 6px; }
-  .rounds i { width: 36px; height: 4px; background: #25292e; }
-  .rounds i.done { background: #c8ff2e; }
+  .rounds i { width: 36px; height: 4px; background: var(--line); }
+  .rounds i.done { background: var(--lime); }
 </style>
 </head>
 <body>

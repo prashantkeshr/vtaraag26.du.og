@@ -17,6 +17,7 @@ export function useDocumentMeta(meta: Partial<PageMeta> | null) {
   const title = meta?.title ?? SITE_TITLE;
   const description = meta?.description ?? SITE_DESCRIPTION;
   const path = meta?.path;
+  const noindex = Boolean(meta?.noindex);
   useEffect(() => {
     document.title = title;
     setMeta('name', 'description', description);
@@ -24,6 +25,7 @@ export function useDocumentMeta(meta: Partial<PageMeta> | null) {
     setMeta('property', 'og:description', description);
     setMeta('name', 'twitter:title', title);
     setMeta('name', 'twitter:description', description);
+    setMeta('name', 'robots', noindex ? 'noindex, follow' : 'index, follow, max-image-preview:large');
     if (site.url && path !== undefined) {
       const href = site.url + path;
       setMeta('property', 'og:url', href);
@@ -35,5 +37,5 @@ export function useDocumentMeta(meta: Partial<PageMeta> | null) {
       }
       link.href = href;
     }
-  }, [title, description, path]);
+  }, [title, description, path, noindex]);
 }

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en" data-voltara-game data-vt-theme="candy">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Color Flood — VOLTARA</title>
+<link rel="canonical" href="https://voltara.dhurta.com/games/color-flood/" />
+<script src="../_shared/themes.js"></script>
+<link rel="stylesheet" href="../_shared/vt.css" />
+<style>
+  .board { display: grid; grid-auto-rows: minmax(0, 1fr); width: var(--size); height: var(--size); border-radius: 10px; overflow: hidden; border: 1px solid var(--line2); }
+  .board i { transition: background .18s; display: grid; place-items: center; }
+  .f0 { background: var(--red); } .f1 { background: var(--amber); } .f2 { background: var(--lime); } .f3 { background: var(--cyan); } .f4 { background: var(--violet); } .f5 { background: var(--muted); }
+  .board i::after { content: attr(data-s); font: 700 calc(var(--size) / var(--n) * .42) var(--mono); color: rgba(255, 255, 255, .5); }
+  .pal { display: flex; gap: 10px; } .pal button { width: clamp(44px, 12vw, 58px); height: clamp(44px, 12vw, 58px); border: 3px solid transparent; border-radius: 12px; color: #fff; font: 700 18px var(--mono); text-shadow: 0 1px 2px rgba(0, 0, 0, .5); }
+  .pal button:hover { transform: translateY(-2px); } .pal button:disabled { opacity: .35; transform: none; }
+</style>
+</head>
+<body>
+<div class="vt-app">
+  <div class="vt-hud">
+    <div class="vt-stat accent"><b>Moves left</b><span id="left">0</span></div>
+    <div class="vt-stat"><b>Filled</b><span id="fill">0%</span></div>
+    <div class="vt-stat"><b>Wins</b><span id="wins">0</span></div>
+    <div class="vt-spacer"></div>
+    <button class="vt-btn vt-btn--sm" id="re">Retry</button>
+    <button class="vt-btn vt-btn--sm" id="new">New</button>
+  </div>
+  <div class="vt-stage" id="stage"><div class="vt-center"><div class="vt-wrap"><div class="board" id="board" role="img" aria-label="Colour grid"></div><div class="pal" id="pal" role="group" aria-label="Colours, named by their symbol"></div></div></div><div class="vt-overlay" id="ov" hidden></div></div>
+</div>
+<script src="../_shared/vt.js"></script>
+<script>
+(function () {
+  var $ = VT.$, board = $('#board'), ov = $('#ov'), S = '●▬▲■✕◆', NAMES = ['Circle', 'Bar', 'Triangle', 'Square', 'Cross', 'Diamond'], n = 12, first, g, left, limit, size = 'm', over;
+  function fit() { var r = $('#stage').getBoundingClientRect(); board.style.setProperty('--size', Math.floor(Math.min(r.width - 20, r.height - 110, 660)) + 'px'); }
+  new ResizeObserver(fit).observe($('#stage')); fit();
+  for (var i = 0; i < 6; i++) (function (i) { var b = document.createElement('button'); b.className = 'f' + i; b.textContent = S[i]; b.setAttribute('aria-label', NAMES[i]); b.addEventListener('click', function () { go(i); }); $('#pal').appendChild(b); })(i);
+  function region(a) { var c = a[0], seen = {}, q = [0], o = []; seen[0] = 1; while (q.length) { var p = q.pop(); o.push(p); var x = p % n; [x ? p - 1 : -1, x < n - 1 ? p + 1 : -1, p - n, p + n].forEach(function (k) { if (k >= 0 && k < n * n && !seen[k] && a[k] === c) { seen[k] = 1; q.push(k); } }); } return o; }
+  function flood(a, c) { var b = a.slice(); region(a).forEach(function (p) { b[p] = c; }); return b; }
+  /** Greedy solver: the move limit is its result plus a little slack, so every board is beatable. */
+  function par(a) { var m = 0; while (region(a).length < n * n) { var best = -1, bc = 0; for (var c = 0; c < 6; c++) { if (c === a[0]) continue; var k = region(flood(a, c)).length; if (k > best) { best = k; bc = c; } } a = flood(a, bc); m++; } return m; }
+  function start(s) { size = s; n = { s: 9, m: 12, l: 16 }[s]; first = []; for (var i = 0; i < n * n; i++) first.push(VT.randInt(0, 5)); limit = par(first) + 1; board.style.setProperty('--n', n); board.style.gridTemplateColumns = 'repeat(' + n + ', minmax(0, 1fr))'; board.innerHTML = first.map(function () { return '<i></i>'; }).join(''); retry(); }
+  function retry() { g = first.slice(); left = limit; over = false; render(); }
+  function render() { g.forEach(function (c, i) { var e = board.children[i]; e.className = 'f' + c; e.dataset.s = S[c]; }); $('#left').textContent = left; $('#fill').textContent = Math.floor(region(g).length / g.length * 100) + '%'; $('#wins').textContent = VT.getBest('wins') || 0; Array.prototype.forEach.call($('#pal').children, function (b, i) { b.disabled = i === g[0] || over; }); }
+  function go(c) {
+    if (over || !ov.hidden || c === g[0]) return; g = flood(g, c); left--; VT.beep(300 + c * 60, 0.09, 'triangle', 0.07);
+    var win = region(g).length === g.length; over = win || !left; render();
+    if (over) { if (win) VT.submit((VT.getBest('wins') || 0) + 1, { key: 'wins' }); setTimeout(function () { VT.overlay(ov, { eyebrow: win ? 'Flooded' : 'Out of moves', title: win ? 'You win' : 'So close', sub: win ? 'With ' + left + ' to spare.' : 'You filled ' + $('#fill').textContent + ' of the board.', stats: [['Wins', VT.getBest('wins') || 0, true]], button: win ? 'Next board' : 'Retry', onAction: function () { VT.hide(ov); win ? start(size) : retry(); }, secondary: { label: win ? 'Change size' : 'New board', onAction: function () { VT.hide(ov); win ? menu() : start(size); } } }); }, 450); }
+  }
+  function menu() { VT.menu(ov, { eyebrow: 'Play free', title: 'Color Flood', sub: 'Start from the top-left corner. Pick a colour to absorb matching neighbours, and fill the whole board before your moves run out.', options: [{ label: 'Small', onAction: function () { start('s'); } }, { label: 'Medium', onAction: function () { start('m'); } }, { label: 'Large', onAction: function () { start('l'); } }] }); }
+  window.addEventListener('keydown', function (e) { var k = +e.key; if (k >= 1 && k <= 6) go(k - 1); });
+  $('#new').addEventListener('click', menu); $('#re').addEventListener('click', retry);
+  start('m'); menu();
+  if (VT.preview) setTimeout(function () { start('m'); for (var k = 0; k < 9; k++) go((g[0] + 1 + k % 4) % 6); }, 60);
+  VT.ready();
+})();
+</script>
+</body>
+</html>

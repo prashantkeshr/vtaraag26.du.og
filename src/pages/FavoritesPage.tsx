@@ -4,11 +4,12 @@ import { GameGrid } from '../components/GameGrid';
 import { EmptyState } from '../components/States';
 import { getGame } from '../data/games';
 import { useDocumentMeta } from '../hooks/useDocumentMeta';
+import { staticMeta } from '../lib/seo';
 import { useLocalState } from '../hooks/useLocalState';
 import type { Game } from '../types/game';
 
 export default function FavoritesPage() {
-  useDocumentMeta({ title: 'Favorites — VOLTARA', description: 'Games you saved on this device.', path: '/favorites' });
+  useDocumentMeta(staticMeta.favorites);
   const { favorites } = useLocalState();
   const list = favorites.map(getGame).filter((g): g is Game => Boolean(g));
 
@@ -26,7 +27,7 @@ export default function FavoritesPage() {
           title="NO FAVORITES YET"
           body="Save games you want to play again."
           action={
-            <Link to="/discover" className="btn btn--primary">
+            <Link to="/discover/" className="btn btn--primary">
               DISCOVER GAMES
             </Link>
           }

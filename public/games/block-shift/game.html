@@ -1,19 +1,21 @@
 <!doctype html>
-<html lang="en" data-voltara-game>
+<html lang="en" data-voltara-game data-vt-theme="synth">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>Block Shift — VOLTARA</title>
+<link rel="canonical" href="https://voltara.dhurta.com/games/block-shift/" />
+<script src="../_shared/themes.js"></script>
 <link rel="stylesheet" href="../_shared/vt.css" />
 <style>
   .wrap { display: grid; gap: 14px; justify-items: center; width: 100%; }
   .board { display: grid; gap: clamp(4px, 1vmin, 8px); width: var(--size); aspect-ratio: 1; }
-  .cell { border: 1px solid var(--line2); border-radius: 5px; background: #0d0f11; transition: background .18s, border-color .18s, box-shadow .18s, transform .1s; position: relative; }
-  .cell.on { background: #8b7dff; border-color: #a99eff; box-shadow: inset 0 0 0 1px rgba(255,255,255,.15), 0 0 18px rgba(139,125,255,.35); }
-  .cell.on::after { content: ''; position: absolute; left: 50%; top: 50%; width: 18%; height: 18%; transform: translate(-50%,-50%); background: rgba(255,255,255,.7); border-radius: 1px; }
+  .cell { border: 1px solid var(--line2); border-radius: 5px; background: var(--well); transition: background .18s, border-color .18s, box-shadow .18s, transform .1s; position: relative; }
+  .cell.on { background: var(--violet); border-color: var(--violet); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hi) 15%, transparent), 0 0 18px color-mix(in srgb, var(--violet) 35%, transparent); }
+  .cell.on::after { content: ''; position: absolute; left: 50%; top: 50%; width: 18%; height: 18%; transform: translate(-50%,-50%); background: color-mix(in srgb, var(--hi) 70%, transparent); border-radius: 1px; }
   .cell.cursor { outline: 2px solid var(--lime); outline-offset: 2px; }
   .cell:active { transform: scale(.95); }
-  .board.solved .cell { background: rgba(200,255,46,.15); border-color: var(--lime); }
+  .board.solved .cell { background: color-mix(in srgb, var(--lime) 15%, transparent); border-color: var(--lime); }
   .tools { display: flex; gap: 8px; }
 </style>
 </head>

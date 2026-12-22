@@ -36,7 +36,7 @@ export const defaultFilters: Filters = {
   multiplayer: false,
   isNew: false,
   favorites: false,
-  playable: false,
+  playable: true,
   sort: 'featured',
 };
 
