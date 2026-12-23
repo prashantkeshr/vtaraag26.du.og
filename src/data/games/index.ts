@@ -4,6 +4,7 @@ import { arcadeGames } from './arcade';
 import { classicGames } from './classics';
 import { boardGames, casualGames, educationalGames, sportsGames, strategyGames } from './more';
 import { puzzleGames } from './puzzle';
+import { tabletopGames } from './tabletop';
 import { racingGames } from './racing';
 
 /**
@@ -12,6 +13,7 @@ import { racingGames } from './racing';
  */
 export const games: Game[] = [
   ...classicGames,
+  ...tabletopGames,
   ...arcadeGames,
   ...actionGames,
   ...puzzleGames,

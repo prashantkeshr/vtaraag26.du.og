@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en" data-voltara-game data-vt-theme="ocean">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>FreeCell — VOLTARA</title>
+<link rel="canonical" href="https://voltara.dhurta.com/games/freecell/" />
+<script src="../_shared/themes.js"></script>
+<link rel="stylesheet" href="../_shared/vt.css" />
+<link rel="stylesheet" href="../_shared/table.css" />
+<style>
+  #table { position: absolute; inset: 0; z-index: 0; touch-action: none; background: radial-gradient(90% 80% at 50% 35%, var(--cloth), var(--cloth2)); }
+  .slot { position: absolute; left: 0; top: 0; width: var(--cw); height: var(--ch); padding: 0; display: grid; place-items: center; border: 2px solid #ffffff38; border-radius: calc(var(--cw) * .075); background: #0000001f; color: #ffffff66; font: 600 calc(var(--cw) * .2) var(--display); } .slot svg { width: 46%; fill: #ffffff40; } .slot.bare { border-style: dashed; background: none; } .slot.hint { outline: 3px solid var(--lime); }
+  .pc.can { cursor: grab; }
+</style>
+</head>
+<body>
+<div class="vt-app">
+  <div class="vt-hud">
+    <div class="vt-stat accent"><b>Moves</b><span id="moves">0</span></div>
+    <div class="vt-stat"><b>Time</b><span id="time">0:00</span></div>
+    <div class="vt-stat"><b>Deal</b><span id="no">1</span></div>
+    <div class="vt-stat"><b>Wins</b><span id="wins">0</span></div>
+    <div class="vt-spacer"></div>
+    <button class="vt-btn vt-btn--sm" id="undo">Undo</button>
+    <button class="vt-btn vt-btn--sm" id="hint">Hint</button>
+    <button class="vt-btn vt-btn--sm" id="new">New</button>
+  </div>
+  <div class="vt-stage" id="stage">
+    <div id="table" role="application" aria-label="FreeCell. Tap a card to move it, or drag it."></div>
+    <div class="vt-overlay" id="ov" hidden></div>
+  </div>
+</div>
+<script src="../_shared/vt.js"></script>
+<script src="../_shared/table.js"></script>
+<script src="../_shared/cards.js"></script>
+<script src="../_shared/patience.js"></script>
+<script src="rules.js"></script>
+<script>
+(function () {
+  var $ = VT.$, F = FreeCell, ov = $('#ov'), no = 1;
+  var G = Patience({ rows: 4.3, cols: 8,
+    pile: function (p) { return p < 8 ? { x: p, y: 0, box: true } : { x: p - 8, y: 1, fan: true }; },
+    slot: function (p) { return p > 3 && p < 8 ? Cards.pip(p - 4) : p < 4 ? 'Free' : ''; },
+    canPick: F.canPick, fits: F.fits, target: F.target, after: F.auto, won: function (P) { return P.slice(4, 8).every(function (p) { return p.length === 13; }); }, hint: F.hint,
+    hud: function () { $('#no').textContent = no; }, extra: function () { return no; }, menu: function () { menu(); } });
+  function start(n) { no = n; G.load(F.deal(n)); }
+  function menu() {
+    G.cancel(); var x = TT.load(), o = [{ label: 'New deal', onAction: function () { start(VT.randInt(1, 32000)); } }, { label: 'Replay deal ' + no, onAction: function () { start(no); } }];
+    if (x && x.P && x.P.length === 16) { o[1].label = 'Replay deal ' + x.x; no = x.x; o.unshift({ label: 'Resume game', onAction: function () { no = x.x; G.load(x.P, x.m, x.t); G.chain(); } }); }
+    VT.menu(ov, { eyebrow: '32,000 numbered deals', title: 'FreeCell', sub: 'Every card is face up. Use the four free cells to untangle the columns, and build each suit from ace to king.', options: o });
+  }
+  $('#new').addEventListener('click', menu); if (!TT.load()) { start(VT.randInt(1, 32000)); TT.save(null); } G.live = false; menu();
+  if (VT.preview) setTimeout(function () { start(617); for (var n = 0; n < 16; n++) { var h = F.hint(G.P); if (h) G.move(h.p, h.k, h.to); } G.secs = 96; $('#time').textContent = '1:36'; }, 60);
+  VT.ready();
+
+})();
+</script>
+</body>
+</html>

@@ -28,6 +28,7 @@ export default function App() {
             <Route path="categories/:id" element={<CategoryPage />} />
             <Route path="collections/:id" element={<CollectionPage />} />
             <Route path="games/:slug" element={<GamePage />} />
+            <Route path="games/:slug/:lang" element={<GamePage />} />
             <Route path="favorites" element={<FavoritesPage />} />
             <Route path="recent" element={<RecentPage />} />
             <Route path="settings" element={<SettingsPage />} />

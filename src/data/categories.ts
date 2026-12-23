@@ -42,7 +42,7 @@ export const categories: Category[] = [
     name: 'Sports',
     description: 'Precision sports and physics games.',
     intro:
-      'Precision games built around simple physics. Line up the shot, judge the power and shave strokes off your best round.',
+      'Precision games with believable physics. Break the rack in 8 ball pool, or judge the slope and shave strokes off your best mini golf round.',
     subcategories: ['Football', 'Basketball', 'Tennis', 'Golf', 'Pool', 'Cricket', 'Bowling'],
     hue: 140,
   },
@@ -69,8 +69,8 @@ export const categories: Category[] = [
     name: 'Board & Card',
     description: 'Timeless board, card and grid classics.',
     intro:
-      'Ludo, chess, solitaire, checkers, reversi, four in a row and minesweeper in one place. Take on a computer opponent, or share the screen with a friend.',
-    subcategories: ['Ludo', 'Chess', 'Checkers', 'Solitaire', 'Minesweeper', 'Connect Four', 'Two player'],
+      'Carrom, ludo, chess, backgammon, dominoes, call break, mancala, checkers and several kinds of solitaire in one place. Take on a computer opponent, or share the screen with a friend.',
+    subcategories: ['Ludo', 'Carrom', 'Chess', 'Backgammon', 'Dominoes', 'Cards', 'Dice', 'Checkers', 'Solitaire', 'Minesweeper', 'Connect Four', 'Two player'],
     hue: 30,
   },
   {
@@ -87,7 +87,7 @@ export const categories: Category[] = [
     name: '2 Player',
     description: 'Two players, one screen. No sign-up needed.',
     intro:
-      'Two-player games for one screen. Pass the phone or share a keyboard for chess, checkers, reversi, four in a row or tic tac toe, or play ludo with up to four people. If nobody is around, each game has a computer opponent too.',
+      'Two-player games for one screen. Pass the phone or share a keyboard for carrom, pool, backgammon, chess, gomoku or mancala, or play ludo and snakes and ladders with up to four people. If nobody is around, each game has a computer opponent too.',
     subcategories: [],
     hue: 320,
   },

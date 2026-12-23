@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { site } from '../config/site';
-import { SITE_DESCRIPTION, SITE_TITLE, type PageMeta } from '../lib/seo';
+import { SITE_DESCRIPTION, SITE_TITLE, hreflang, type PageMeta } from '../lib/seo';
 
 function setMeta(attr: 'name' | 'property', key: string, content: string) {
   let el = document.head.querySelector<HTMLMetaElement>(`meta[${attr}="${key}"]`);
@@ -18,8 +18,11 @@ export function useDocumentMeta(meta: Partial<PageMeta> | null) {
   const description = meta?.description ?? SITE_DESCRIPTION;
   const path = meta?.path;
   const noindex = Boolean(meta?.noindex);
+  const lang = meta?.lang ?? 'en';
+  const alternates = JSON.stringify(meta?.alternates ?? []);
   useEffect(() => {
     document.title = title;
+    document.documentElement.lang = lang;
     setMeta('name', 'description', description);
     setMeta('property', 'og:title', title);
     setMeta('property', 'og:description', description);
@@ -36,6 +39,15 @@ export function useDocumentMeta(meta: Partial<PageMeta> | null) {
         document.head.appendChild(link);
       }
       link.href = href;
+      document.head.querySelectorAll('link[rel="alternate"][hreflang]').forEach((l) => l.remove());
+      const list = JSON.parse(alternates) as NonNullable<PageMeta['alternates']>;
+      for (const a of [...list, ...list.filter((x) => x.lang === 'en').map((x) => ({ ...x, lang: 'x-default' }))]) {
+        const alt = document.createElement('link');
+        alt.rel = 'alternate';
+        alt.hreflang = hreflang(a.lang);
+        alt.href = site.url + a.path;
+        document.head.appendChild(alt);
+      }
     }
-  }, [title, description, path, noindex]);
+  }, [title, description, path, noindex, lang, alternates]);
 }

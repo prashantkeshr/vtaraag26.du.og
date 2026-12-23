@@ -2,9 +2,11 @@ import { Gamepad2, Keyboard, Monitor, MousePointer2, ShieldCheck, Smartphone } f
 import { Link } from 'react-router-dom';
 import { categoryName } from '../data/categories';
 import { gameContent } from '../data/games/content';
+import { otherNames } from '../data/games/local';
 import { useLocalState } from '../hooks/useLocalState';
 import { CONTROL_LABEL, DURATION_LABEL, ORIENTATION_LABEL, formatPlaytime, timeAgo } from '../lib/format';
 import type { ControlScheme, Game } from '../types/game';
+import { LanguageLinks } from './LanguageLinks';
 import { DifficultyMeter } from './DifficultyMeter';
 import { categoryUrl } from '../lib/routes';
 
@@ -25,6 +27,18 @@ export function GameMetadata({ game }: { game: Game }) {
         <h1 className="meta__title">{game.title}</h1>
         <p className="meta__tagline">{game.tagline}</p>
         <p className="meta__desc">{game.description}</p>
+        {otherNames[game.slug] && (
+          <p className="meta__aka">
+            Also known as{' '}
+            {otherNames[game.slug].map(([name, language], i) => (
+              <span key={name}>
+                {i > 0 && ', '}
+                <b>{name}</b> ({language})
+              </span>
+            ))}
+          </p>
+        )}
+        <LanguageLinks game={game} current="en" />
 
         {game.instructions.length > 0 && (
           <div className="meta__block">

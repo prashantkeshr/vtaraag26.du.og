@@ -1,3 +1,4 @@
+import { otherNames } from '../data/games/local';
 import { categoryName } from '../data/categories';
 import { games, isPlayable } from '../data/games';
 import type { Game } from '../types/game';
@@ -30,6 +31,7 @@ const index: IndexedGame[] = games.map((game) => ({
   fields: [
     { text: norm(game.title), weight: 10 },
     { text: norm(game.tags.join(' ')), weight: 5 },
+    { text: norm((otherNames[game.slug] ?? []).map(([n]) => n).join(' ')), weight: 8 },
     { text: norm(`${categoryName(game.category)} ${game.category} ${game.subcategory}`), weight: 4 },
     { text: norm(`${game.controls.join(' ')} ${DURATION_WORDS[game.duration]}`), weight: 3 },
     { text: norm(`${game.difficulty} ${game.orientation}`), weight: 2 },

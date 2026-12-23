@@ -489,3 +489,27 @@
   height: auto;
   margin: 16px 0;
 }
+
+/* Names and languages on game pages */
+.meta__aka {
+  margin-top: 12px;
+  font-size: 14px;
+  color: var(--text-2, inherit);
+  opacity: 0.85;
+}
+.lang-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+}
+.meta--local .meta__title,
+.meta--local .meta__h {
+  letter-spacing: 0;
+  line-height: 1.35;
+  text-transform: none;
+}
+.meta--local .meta__main {
+  line-height: 1.75;
+}

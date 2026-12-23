@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en" data-voltara-game data-vt-theme="synth">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Spider Solitaire — VOLTARA</title>
+<link rel="canonical" href="https://voltara.dhurta.com/games/spider-solitaire/" />
+<script src="../_shared/themes.js"></script>
+<link rel="stylesheet" href="../_shared/vt.css" />
+<link rel="stylesheet" href="../_shared/table.css" />
+<style>
+  #table { position: absolute; inset: 0; z-index: 0; touch-action: none; background: radial-gradient(90% 80% at 50% 35%, var(--cloth), var(--cloth2)); }
+  .slot { position: absolute; left: 0; top: 0; width: var(--cw); height: var(--ch); padding: 0; display: grid; place-items: center; border: 2px solid #ffffff38; border-radius: calc(var(--cw) * .075); background: #0000001f; color: #ffffff66; font: 600 calc(var(--cw) * .2) var(--display); } .slot svg { width: 46%; fill: #ffffff40; } .slot.bare { border-style: dashed; background: none; } .slot.hint { outline: 3px solid var(--lime); }
+  .pc.can { cursor: grab; }
+</style>
+</head>
+<body>
+<div class="vt-app">
+  <div class="vt-hud">
+    <div class="vt-stat accent"><b>Moves</b><span id="moves">0</span></div>
+    <div class="vt-stat"><b>Time</b><span id="time">0:00</span></div>
+    <div class="vt-stat"><b>Wins</b><span id="wins">0</span></div>
+    <div class="vt-spacer"></div>
+    <button class="vt-btn vt-btn--sm" id="undo">Undo</button>
+    <button class="vt-btn vt-btn--sm" id="hint">Hint</button>
+    <button class="vt-btn vt-btn--sm" id="new">New</button>
+  </div>
+  <div class="vt-stage" id="stage">
+    <div id="table" role="application" aria-label="Spider solitaire. Tap a card to move its run, or drag it."></div>
+    <div class="vt-overlay" id="ov" hidden></div>
+  </div>
+</div>
+<script src="../_shared/vt.js"></script>
+<script src="../_shared/table.js"></script>
+<script src="../_shared/cards.js"></script>
+<script src="../_shared/patience.js"></script>
+<script>
+(function () {
+  var $ = VT.$, ov = $('#ov'), suits = 1;
+  // Piles: 0 stock, 1 finished runs, 2–11 columns.
+  function run(pl, k) { for (var i = k; i < pl.length; i++) if (!pl[i].up || (i > k && (pl[i].s !== pl[k].s || pl[i].r !== pl[i - 1].r - 1))) return false; return k < pl.length; }
+  function full(P) { for (var p = 2; p < 12; p++) { var k = P[p].length - 13; if (k >= 0 && P[p][k].r === 13 && run(P[p], k)) return { from: p, k: k, to: 1, rev: true, wait: 260 }; } return null; }
+  function target(P, p, k) {
+    var c = P[p][k], best = -1, bv = 0;
+    for (var t = 2; t < 12; t++) { if (t === p) continue; var e = P[t][P[t].length - 1], v = 0; if (e) { if (e.r === c.r + 1) { v = e.s === c.s ? 100 : 20; for (var i = P[t].length - 1; v > 20 && i >= 0 && run(P[t], i); i--) v++; } } else if (k > 0) v = 1; if (v > bv) { bv = v; best = t; } }
+    return best;
+  }
+  function hint(P) {
+    var best = null, bv = 0;
+    for (var p = 2; p < 12; p++) { var k = P[p].length; while (k > 0 && run(P[p], k - 1)) k--; if (k === P[p].length) continue; var t = target(P, p, k); if (t < 0) continue; var e = P[t][P[t].length - 1], under = P[p][k - 1], v = !e ? 1 : (e.s === P[p][k].s ? 50 : 10) + (under && !under.up ? 30 : 0) + (k === 0 ? 25 : 0) + (under && under.up && under.r === P[p][k].r + 1 ? -40 : 0); if (v > bv) { bv = v; best = { p: p, k: k, to: t }; } }
+    return best || (P[0].length ? { p: 0, k: P[0].length - 10 } : null);
+  }
+  function dealRow() {
+    if (!G.live || !G.P[0].length) return; var gap = G.P.slice(2).some(function (p) { return !p.length; });
+    if (gap) { VT.beep(150, 0.1, 'sawtooth', 0.04); return note('Fill every empty column before dealing.'); }
+    G.snap(); for (var i = 0; i < 10; i++) { var c = G.P[0].pop(); c.up = true; G.P[2 + i].push(c); VT.beep(240 + i * 20, 0.03, 'triangle', 0.03); } G.moves++; G.draw(); G.chain();
+  }
+  var tip = 0; function note(t) { var e = $('#note'); if (!e) { e = document.createElement('div'); e.id = 'note'; e.setAttribute('role', 'status'); e.style.cssText = 'position:absolute;left:50%;bottom:20px;transform:translateX(-50%);z-index:9;padding:10px 16px;border-radius:20px;background:#000b;color:#fff;font-size:14px;pointer-events:none'; $('#stage').appendChild(e); } e.textContent = t; e.hidden = false; clearTimeout(tip); tip = setTimeout(function () { e.hidden = true; }, 2200); }
+  var G = Patience({ rows: 4.6, cols: 10,
+    pile: function (p) { return p === 0 ? { x: 9, y: 0, box: true, dx: function (i) { return -Math.floor(i / 10) * 0.16; } } : p === 1 ? { x: 0, y: 0, box: true, dx: function (i) { return Math.floor(i / 13) * 0.3; } } : { x: p - 2, y: 1, fan: true }; },
+    slot: function (p) { return p === 1 ? Cards.pip(0) : ''; },
+    canPick: function (P, p, k) { return p > 1 && run(P[p], k); },
+    fits: function (P, m, p) { if (p < 2) return false; var t = P[p][P[p].length - 1]; return !t || t.r === m[0].r + 1; },
+    target: target, after: full, won: function (P) { return P[1].length === 104; }, hint: hint,
+    tapCard: function (p) { if (p === 0) { dealRow(); return true; } return p === 1; }, extra: function () { return suits; }, bestKey: function () { return suits; }, menu: function () { menu(); } });
+  function start(n) {
+    suits = n; var d = [], set = n === 1 ? [0] : n === 2 ? [0, 1] : [0, 1, 2, 3], i; for (i = 0; i < 104; i++) d.push([set[Math.floor(i / 13) % n], i % 13 + 1, 0]); VT.shuffle(d);
+    var P = [[], []]; for (i = 0; i < 10; i++) P.push([]); for (i = 0; i < 54; i++) P[2 + i % 10].push(d.pop()); P.slice(2).forEach(function (p) { p[p.length - 1][2] = 1; }); P[0] = d; G.load(P);
+  }
+  function menu() {
+    G.cancel(); var x = TT.load(), o = [{ label: '1 suit', onAction: function () { start(1); } }, { label: '2 suits', onAction: function () { start(2); } }, { label: '4 suits', onAction: function () { start(4); } }];
+    if (x && x.P && x.P.length === 12) o.unshift({ label: 'Resume game', onAction: function () { suits = x.x; G.load(x.P, x.m, x.t); G.chain(); } });
+    VT.menu(ov, { eyebrow: 'One suit is easiest, four is hardest', title: 'Spider Solitaire', sub: 'Build runs from king down to ace. A finished run in one suit leaves the table. Clear all eight to win.', options: o });
+  }
+  $('#new').addEventListener('click', menu); 
+  if (!TT.load()) { start(1); TT.save(null); } G.live = false; menu();
+  if (VT.preview) setTimeout(function () { start(4); for (var n = 0; n < 26; n++) { var h = hint(G.P); if (!h || h.p === 0) { if (G.P[0].length > 20) dealRow(); continue; } G.move(h.p, h.k, h.to); } G.secs = 214; $('#time').textContent = '3:34'; }, 60);
+  VT.ready();
+
+})();
+</script>
+</body>
+</html>

@@ -3,18 +3,32 @@ import type { Collection } from '../types/game';
 /** Editorial lists with their own pages. Labels never imply usage statistics. */
 export const collections: Collection[] = [
   {
+    id: 'indoor-games',
+    title: 'Indoor Games',
+    description: 'Board, card, dice and cue games loved around the world.',
+    intro: 'The games families keep in a cupboard, from many different places: carrom, ludo and snakes and ladders from India, call break from Nepal, mahjong tiles from China, gomoku from Japan, backgammon from Persia and Turkey, and mancala from Africa and the Middle East. Play the computer or share one screen.',
+    slugs: ['carrom', 'ludo', 'snakes-and-ladders', '8-ball-pool', 'chess', 'backgammon', 'dominoes', 'call-break', 'mahjong-solitaire', 'gomoku', 'mancala', 'checkers', 'reversi'],
+  },
+  {
+    id: 'card-games',
+    title: 'Card Games',
+    description: 'Solitaire, trick-taking and patience games with a full deck.',
+    intro: 'Four ways to play with a deck of cards. Klondike, Spider and FreeCell are for one person at your own pace, and Call Break puts you at a table with three computer players. No betting and no coins to buy.',
+    slugs: ['solitaire', 'spider-solitaire', 'freecell', 'call-break'],
+  },
+  {
     id: 'classic-games',
     title: 'Classic Games',
     description: 'Timeless board, card and arcade games, rebuilt for the browser.',
     intro: 'The games everyone already knows how to play. Start a hand of solitaire, clear a minefield, or settle a game of checkers. Each one keeps the rules you remember and saves your best results on this device.',
-    slugs: ['ludo', 'chess', 'solitaire', 'snake', 'checkers', 'sweep-grid', 'tic-tac-toe', 'four-in-a-row', 'reversi', 'brick-breaker', 'block-drop', 'slide-puzzle', 'sudoku', 'word-guess'],
+    slugs: ['ludo', 'chess', 'carrom', 'solitaire', 'snakes-and-ladders', 'backgammon', 'dominoes', '8-ball-pool', 'snake', 'checkers', 'sweep-grid', 'tic-tac-toe', 'four-in-a-row', 'reversi', 'brick-breaker', 'block-drop', 'slide-puzzle', 'sudoku', 'word-guess'],
   },
   {
     id: 'brain-games',
     title: 'Brain Games',
     description: 'Logic, memory and number puzzles to keep you thinking.',
     intro: 'Puzzles that ask for a plan rather than fast fingers. Try sudoku for deduction, Target Nine for working memory, or Path Finder for spatial thinking. Most have several difficulty levels, and none of them needs an account.',
-    slugs: ['sudoku', 'number-merge', 'path-finder', 'target-nine', 'memory-field', 'sweep-grid', 'block-shift', 'signal-switch', 'slide-puzzle', 'color-flood', 'sum-sprint', 'color-tap', 'chess'],
+    slugs: ['sudoku', 'number-merge', 'path-finder', 'target-nine', 'memory-field', 'sweep-grid', 'block-shift', 'signal-switch', 'slide-puzzle', 'color-flood', 'sum-sprint', 'color-tap', 'chess', 'gomoku', 'mancala', 'freecell'],
   },
   {
     id: 'word-games',
@@ -35,7 +49,7 @@ export const collections: Collection[] = [
     title: 'Relaxing Games',
     description: 'No clock, no pressure.',
     intro: 'Slow the pace down. These games let you take as long as you like over each move, and most include undo or a fresh board whenever you want one.',
-    slugs: ['solitaire', 'word-search', 'mini-golf', 'tile-collapse', 'path-finder', 'memory-field', 'block-shift', 'bubble-shooter', 'number-merge'],
+    slugs: ['mahjong-solitaire', 'solitaire', 'spider-solitaire', 'freecell', 'word-search', 'mini-golf', 'tile-collapse', 'path-finder', 'memory-field', 'block-shift', 'bubble-shooter', 'number-merge'],
   },
 ];
 

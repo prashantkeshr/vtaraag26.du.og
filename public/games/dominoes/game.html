@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en" data-voltara-game data-vt-theme="ocean">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Dominoes — VOLTARA</title>
+<link rel="canonical" href="https://voltara.dhurta.com/games/dominoes/" />
+<script src="../_shared/themes.js"></script>
+<link rel="stylesheet" href="../_shared/vt.css" />
+<link rel="stylesheet" href="../_shared/table.css" />
+<style>
+  #table { position: absolute; inset: 0; background: radial-gradient(90% 80% at 50% 38%, var(--cloth), var(--cloth2)); }
+  #table::before { content: ''; position: absolute; inset: 0; opacity: .5; background: repeating-linear-gradient(45deg, #ffffff06 0 2px, transparent 2px 4px), repeating-linear-gradient(-45deg, #00000010 0 2px, transparent 2px 4px); }
+  .dm { position: absolute; left: 0; top: 0; width: calc(var(--u) * 2); height: var(--u); margin: calc(var(--u) / -2) 0 0 calc(var(--u) * -1); padding: 0; border: 0; border-radius: calc(var(--u) * .16); display: flex; background: linear-gradient(160deg, #fffef8, #efe4c9); box-shadow: 0 0 0 1px #7b6a45, 0 calc(var(--u) * .07) 0 #c9b88f, 0 calc(var(--u) * .13) calc(var(--u) * .22) rgba(0, 0, 0, .5); transition: transform .32s cubic-bezier(.3, 0, .2, 1); }
+  .dm span { flex: 1; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); padding: 11%; } .dm span + span { border-left: 1.5px solid #8b7a52; }
+  .dm s { width: 76%; height: 76%; place-self: center; border-radius: 50%; background: radial-gradient(circle at 60% 65%, #55514a, #14110d 70%); box-shadow: inset 0 1px 2px #000; }
+  .dm::after { content: ''; position: absolute; left: 50%; top: 50%; width: calc(var(--u) * .15); height: calc(var(--u) * .15); margin: calc(var(--u) * -.075); border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ffe9a8, #b8862b 70%); }
+  .dm.back { background: linear-gradient(160deg, #3b2a22, #17100c); box-shadow: 0 0 0 1px #000, 0 2px 0 #0a0605, 0 4px 7px rgba(0, 0, 0, .45); } .dm.back span { visibility: hidden; }
+  .dm.can { cursor: pointer; box-shadow: 0 0 0 3px var(--lime), 0 4px 0 #c9b88f, 0 8px 14px rgba(0, 0, 0, .5); } .dm.mine:not(.can) { filter: brightness(.72); } .dm.sel { box-shadow: 0 0 0 4px #fff, 0 10px 18px rgba(0, 0, 0, .5); }
+  .end { position: absolute; left: 0; top: 0; width: calc(var(--u) * 2.1); height: calc(var(--u) * 1.3); margin: calc(var(--u) * -.65) 0 0 calc(var(--u) * -1.05); border: 3px dashed #fff; border-radius: 10px; background: #ffffff26; animation: rg 1.2s ease-in-out infinite; } @keyframes rg { 50% { opacity: .45; } }
+  .tag { position: absolute; display: flex; align-items: center; gap: 8px; padding: 5px 12px; border-radius: 16px; background: #0007; color: #fff; font: 600 13px var(--font); white-space: nowrap; } .tag.on { box-shadow: 0 0 0 2px var(--lime); } .tag b { font-family: var(--mono); color: #ffe27a; }
+  #say { position: absolute; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; color: #fff; font-size: 14px; text-shadow: 0 1px 3px #000; white-space: nowrap; }
+</style>
+</head>
+<body>
+<div class="vt-app">
+  <div class="vt-hud">
+    <div class="vt-stat accent"><b>You</b><span id="me">0</span></div>
+    <div class="vt-stat"><b>Boneyard</b><span id="bone">14</span></div>
+    <div class="vt-stat"><b>Wins</b><span id="wins">0</span></div>
+    <div class="vt-spacer"></div>
+    <button class="vt-btn vt-btn--sm" id="new">New</button>
+  </div>
+  <div class="vt-stage" id="stage">
+    <div id="table" role="group" aria-label="Domino table"></div>
+    <div class="vt-overlay" id="ov" hidden></div>
+  </div>
+</div>
+<script src="../_shared/vt.js"></script>
+<script src="../_shared/table.js"></script>
+<script src="rules.js"></script>
+<script>
+(function () {
+  var $ = VT.$, D = Dominoes, ov = $('#ov'), T = TT.timer(), table = $('#table'), GOAL = 100;
+  var PIPS = { 0: [], 1: [5], 2: [1, 9], 3: [1, 5, 9], 4: [1, 3, 7, 9], 5: [1, 3, 5, 7, 9], 6: [1, 3, 4, 6, 7, 9] };
+  var g = null, el = {}, sel = null, W = 0, H = 0;
+  // g: { r: round, n: players, draw: bool, score: [], turn, phase: move | busy | over, no }
+  function half(n) { return '<span>' + PIPS[n].map(function (k) { return '<s style="grid-area:' + Math.ceil(k / 3) + '/' + ((k - 1) % 3 + 1) + '"></s>'; }).join('') + '</span>'; }
+  function tile(t) { var k = Math.min(t[0], t[1]) + '' + Math.max(t[0], t[1]); if (el[k]) return el[k]; var e = document.createElement('button'); e.className = 'dm'; e.innerHTML = half(+k[0]) + half(+k[1]); e.addEventListener('click', function () { tapTile(k); }); table.appendChild(e); return (el[k] = e); }
+  function put(e, x, y, rot, sc, z) { e.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px) rotate(' + rot + 'deg) scale(' + sc.toFixed(3) + ')'; e.style.zIndex = z || 1; }
+  function name(p) { return p ? (g.n === 2 ? 'Computer' : ['', 'Asha', 'Ben', 'Carla'][p]) : 'You'; }
+  function draw() {
+    if (!g) return; W = table.clientWidth; H = table.clientHeight; var r = g.r, u = VT.clamp(Math.min(W / 17, H / 13), 20, 56), mine = g.phase === 'move' && g.turn === 0 ? D.moves(r, 0) : [];
+    table.style.setProperty('--u', u + 'px'); table.querySelectorAll('.tag,.end,#say').forEach(function (e) { e.remove(); });
+    // Your hand, along the bottom (two rows when it gets long)
+    var h = r.hands[0], per = Math.max(4, Math.floor((W - 16) / (u * 1.28 + 6))), rows = Math.ceil(h.length / per), hs = 1.24, hh = rows * (u * 2 * hs + 8) + 10;
+    h.forEach(function (t, i) { var row = Math.floor(i / per), inRow = Math.min(per, h.length - row * per), e = tile(t), can = mine.some(function (m) { return m[0] === i; }), k = t[0] + '' + t[1]; put(e, W / 2 + (i % per - (inRow - 1) / 2) * (u * hs + 6), H - hh + 8 + u * hs + row * (u * 2 * hs + 8) - (sel === k ? 10 : 0), 90, hs, 20); e.className = 'dm mine' + (can ? ' can' : '') + (sel === k ? ' sel' : ''); e.disabled = !can; e.setAttribute('aria-label', 'Domino ' + t[0] + ' ' + t[1]); });
+    // Opponents, face down
+    var opp = g.n - 1; for (var p = 1; p < g.n; p++) (function (p) { var cx = W * (p - 0.5) / opp, n = r.hands[p].length, step = Math.min(u * 0.62, (W / opp - 20) / Math.max(1, n)); r.hands[p].forEach(function (t, i) { var e = tile(t); e.className = 'dm' + (g.phase === 'over' ? '' : ' back'); e.disabled = true; e.setAttribute('aria-label', 'Hidden domino'); put(e, cx + (i - (n - 1) / 2) * (g.phase === 'over' ? Math.min(u * 0.8, (W / opp - 10) / n) : step), 14 + u * 0.55, 90, g.phase === 'over' ? 0.72 : 0.52, 5); }); tag(name(p), g.score[p], cx, u * 1.1 + 24, g.turn === p && g.phase !== 'over'); })(p);
+    function tag(nm, sc, x, y, on) { var e = document.createElement('div'); e.className = 'tag' + (on ? ' on' : ''); e.innerHTML = nm + ' <b>' + sc + '</b>'; e.style.cssText = 'left:' + x + 'px;top:' + y + 'px;transform:translateX(-50%)'; table.appendChild(e); }
+    r.bone.forEach(function (t, i) { var e = tile(t); e.className = 'dm back'; e.disabled = true; e.setAttribute('aria-label', 'Boneyard'); put(e, W + u * 3, H * 0.45 + i, 90, 0.5, 1); });
+    // The chain
+    var top = u * 1.1 + 58, bot = H - hh - 40, aw = W - 20, ah = Math.max(60, bot - top), hw = VT.clamp(Math.round(aw / ah * 5.2), 4, 9), L = D.layout(r, hw), x0 = -hw, x1 = hw, y0 = -2, y1 = 2;
+    L.tiles.concat(L.open || []).forEach(function (q) { x0 = Math.min(x0, q.x - 1); x1 = Math.max(x1, q.x + 1); y0 = Math.min(y0, q.y - 1); y1 = Math.max(y1, q.y + 1); });
+    var sc = Math.min(u * 1.05, aw / (x1 - x0), ah / (y1 - y0)), ox = W / 2 - (x0 + x1) / 2 * sc, oy = top + ah / 2 - (y0 + y1) / 2 * sc;
+    L.tiles.forEach(function (q) { var e = tile(q.t), rot = q.rot + (q.t[0] > q.t[1] ? 180 : 0); e.className = 'dm'; e.disabled = true; e.setAttribute('aria-label', 'Played domino ' + q.t[0] + ' ' + q.t[1]); put(e, ox + q.x * sc, oy + q.y * sc, rot, sc / u * 0.97, 8); });
+    if (sel) [0, 1].forEach(function (s) { if (!mine.some(function (m) { return key(h[m[0]]) === sel && m[1] === s; })) return; var q = L.open[s], e = document.createElement('button'); e.className = 'end'; e.setAttribute('aria-label', 'Play on the ' + (s ? 'right' : 'left') + ' end, ' + r.ends[s]); e.style.zIndex = 30; e.style.transform = 'translate(' + (ox + q.x * sc) + 'px,' + (oy + q.y * sc) + 'px) rotate(' + q.rot + 'deg) scale(' + sc / u + ')'; e.addEventListener('click', function () { var i = h.findIndex(function (t) { return key(t) === sel; }); go(i, s); }); table.appendChild(e); });
+    var m = document.createElement('div'); m.id = 'say'; m.setAttribute('role', 'status'); m.style.top = bot + 8 + 'px'; m.textContent = g.msg || ''; table.appendChild(m);
+    if (g.phase === 'move' && g.turn === 0 && !mine.length) { var b = document.createElement('button'); b.className = 'vt-btn vt-btn--sm vt-btn--primary'; b.textContent = g.draw && r.bone.length ? 'Draw a tile' : 'Pass'; b.addEventListener('click', stuck); m.appendChild(b); }
+    $('#me').textContent = g.score[0]; $('#bone').textContent = r.bone.length; $('#wins').textContent = VT.getBest('wins') || 0;
+  }
+  function key(t) { return t[0] + '' + t[1]; }
+  function tapTile(k) { if (g.phase !== 'move' || g.turn || !ov.hidden) return; var h = g.r.hands[0], i = h.findIndex(function (t) { return key(t) === k; }); if (i < 0) return; var s = D.sides(g.r, h[i]); if (!s.length) return; if (s.length === 1 || g.r.ends[0] === g.r.ends[1]) return go(i, s[0]); if (sel === k) { sel = null; g.msg = 'Your turn.'; } else { sel = k; g.msg = 'Choose an end.'; } draw(); }
+  function go(i, s) { var p = g.turn; g.phase = 'busy'; sel = null; var t = D.play(g.r, p, i, s); VT.beep(260 + (t[0] + t[1]) * 18, 0.06, 'square', 0.04); g.msg = ''; draw(); T.wait(420, function () { if (!g.r.hands[p].length) return end(p); next(); }); }
+  function stuck() {
+    if (g.phase !== 'move') return; var r = g.r, p = g.turn; g.phase = 'busy';
+    if (r.ends) r.ends.forEach(function (n) { if (r.knows[p].indexOf(n) < 0) r.knows[p].push(n); });
+    if (g.draw && r.bone.length) { r.hands[p].push(r.bone.pop()); VT.beep(200, 0.06, 'triangle', 0.07); g.msg = (p ? name(p) + ' draws' : 'You drew') + ' a tile.'; draw(); return T.wait(480, begin); }
+    r.passes++; g.msg = (p ? name(p) + ' passes.' : 'You pass.'); draw(); VT.beep(150, 0.1, 'triangle', 0.06); T.wait(750, function () { if (r.passes >= g.n) return end(-1); next(); });
+  }
+  function next() { g.turn = (g.turn + 1) % g.n; begin(); }
+  function begin() {
+    g.phase = 'move'; var mv = D.moves(g.r, g.turn); if (g.turn === 0) g.msg = mv.length ? 'Your turn.' : g.draw && g.r.bone.length ? 'Nothing fits.' : 'Nothing fits.'; TT.save(g); draw();
+    if (g.turn) T.wait(620, function () { var m = D.choose(g.r, g.turn); if (m) go(m[0], m[1]); else stuck(); });
+  }
+  /** w: the player who went out, or -1 when the table is blocked. */
+  function end(w) {
+    var sums = g.r.hands.map(D.pips), blocked = w < 0; g.phase = 'over'; if (blocked) { var lo = Math.min.apply(null, sums), who = sums.map(function (s, p) { return s === lo ? p : -1; }).filter(function (p) { return p >= 0; }); w = who.length === 1 ? who[0] : -1; }
+    var got = w < 0 ? 0 : sums.reduce(function (a, s, p) { return a + (p === w ? 0 : s); }, 0) - (blocked ? sums[w] : 0); if (w >= 0) { g.score[w] += got; g.lead = w; } g.msg = ''; draw(); TT.save(null); if (w === 0) TT.fanfare();
+    T.wait(1100, function () {
+      var top = Math.max.apply(null, g.score), done = top >= GOAL, champ = g.score.indexOf(top); if (done && champ === 0) { TT.win(); TT.confetti(); } if (!done) { g.next = true; TT.save({ n: g.n, draw: g.draw, score: g.score, lead: g.lead, next: true }); }
+      VT.overlay(ov, { eyebrow: done ? 'First to ' + GOAL : blocked ? 'Blocked: lowest hand wins' : 'Round over', title: done ? (champ ? name(champ) + ' wins' : 'You win!') : w < 0 ? 'Tied round' : w ? name(w) + ' +' + got : 'You score ' + got, stats: g.score.map(function (s, p) { return [name(p), s, p === (done ? champ : w)]; }), button: done ? 'Play again' : 'Next round', onAction: function () { VT.hide(ov); if (done) start(g.n, g.draw); else round(); }, secondary: { label: 'Change game', onAction: menu } });
+    });
+  }
+  function round() {
+    Object.keys(el).forEach(function (k) { el[k].remove(); }); el = {}; sel = null; g.r = D.deal(g.n); g.phase = 'busy'; g.msg = ''; draw();
+    // The first round opens with the highest double; after that the last winner leads with any tile.
+    if (g.lead === undefined || g.lead === null) { var o = D.opener(g.r); g.turn = o.p; g.msg = (o.p ? name(o.p) + ' opens' : 'You open') + ' with the highest tile.'; draw(); T.wait(900, function () { go(o.i, 0); }); } else { g.turn = g.lead; begin(); }
+  }
+  function start(n, dr) { T.cancel(); g = { n: n, draw: dr, score: new Array(n).fill(0), turn: 0, lead: null }; round(); }
+  function menu() {
+    T.cancel(); var x = TT.load(), o = [{ label: 'Draw, 1 opponent', onAction: function () { start(2, true); } }, { label: 'Block, 1 opponent', onAction: function () { start(2, false); } }, { label: 'Block, 3 opponents', onAction: function () { start(4, false); } }];
+    if (x && x.score) o.unshift({ label: 'Resume game', onAction: function () { Object.keys(el).forEach(function (k) { el[k].remove(); }); el = {}; g = x; if (x.next) { g.next = false; round(); } else begin(); } });
+    VT.menu(ov, { eyebrow: 'First to ' + GOAL + ' points', title: 'Dominoes', sub: 'Match the open ends and empty your hand first. In Draw you pick from the boneyard when stuck; in Block you pass.', options: o });
+  }
+  $('#new').addEventListener('click', menu); new ResizeObserver(draw).observe(table);
+  g = { n: 2, draw: true, score: [0, 0], turn: 0, phase: 'busy', r: D.deal(2) }; draw(); menu();
+  if (VT.preview) setTimeout(function () { T.cancel(); Object.keys(el).forEach(function (k) { el[k].remove(); }); el = {}; g = { n: 2, draw: true, score: [34, 21], turn: 0, phase: 'move', r: D.deal(2) }; var r = g.r, o = D.opener(r), p = o.p; D.play(r, p, o.i, 0); for (var i = 0; i < 40 && Math.min(r.hands[0].length, r.hands[1].length) > 3; i++) { p = 1 - p; var m = D.choose(r, p); if (m) D.play(r, p, m[0], m[1]); else if (r.bone.length) { r.hands[p].push(r.bone.pop()); p = 1 - p; } } g.msg = 'Your turn.'; draw(); }, 60);
+  VT.ready();
+
+})();
+</script>
+</body>
+</html>

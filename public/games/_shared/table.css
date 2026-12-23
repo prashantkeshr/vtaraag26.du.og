@@ -1,0 +1,42 @@
+/* Tabletop kit: layout and props shared by the board, card and cue games. */
+.vt-stage { background: radial-gradient(90% 80% at 50% 40%, color-mix(in srgb, var(--raise2) 75%, transparent), transparent 78%); }
+.play { display: flex; align-items: center; justify-content: center; gap: clamp(14px, 2.4vw, 32px); }
+.board { position: relative; width: var(--w); height: var(--h); flex-shrink: 0; }
+.panel { display: grid; gap: 12px; width: 232px; flex-shrink: 0; }
+.seats { display: grid; gap: 8px; }
+.seat { --c: #888; --cl: #bbb; --cd: #444; display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: 1px solid var(--line2); border-radius: 12px; background: var(--panel); transition: border-color .2s, box-shadow .2s, transform .2s; }
+.seat.on { border-color: var(--lime); box-shadow: 0 0 0 1px var(--lime), 0 6px 20px color-mix(in srgb, var(--lime) 22%, transparent); transform: translateX(-5px); }
+.seat i { width: 30px; height: 30px; flex-shrink: 0; border-radius: 50%; background: radial-gradient(circle at 34% 28%, #fff 0 7%, var(--cl) 22%, var(--c) 58%, var(--cd)); box-shadow: 0 2px 5px rgba(0, 0, 0, .4); }
+.seat div { flex: 1; min-width: 0; }
+.seat b { display: block; font: 600 14px/1.2 var(--font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.seat small { display: block; margin-top: 3px; font: 500 12px/1.2 var(--font); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.seat em { font: 700 17px var(--mono); font-style: normal; color: var(--lime); }
+.c-red { --c: #e5383b; --cl: #ff7b74; --cd: #9d1420; } .c-green { --c: #1fa055; --cl: #5fd48c; --cd: #0b5c2f; }
+.c-yellow { --c: #f2b10c; --cl: #ffd95e; --cd: #a56c00; } .c-blue { --c: #2476e0; --cl: #6eb0ff; --cd: #0d418c; }
+.c-white { --c: #efe6d2; --cl: #fffdf6; --cd: #b7a888; } .c-black { --c: #2b2d31; --cl: #6d727a; --cd: #08090a; }
+.box { display: grid; justify-items: center; gap: 12px; padding: 14px 12px; border: 1px solid var(--line2); border-radius: 16px; background: linear-gradient(180deg, var(--raise), var(--panel)); }
+.msg { min-height: 38px; font-size: 14px; line-height: 1.35; text-align: center; color: var(--text); }
+.row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.tall { flex-direction: column; gap: 12px; }
+.tall .panel { width: min(100vw - 20px, max(var(--w), 320px)); gap: 8px; }
+.tall .seats { grid-template-columns: repeat(var(--np, 2), minmax(0, 1fr)); gap: 6px; }
+.tall .seat { padding: 7px 8px; gap: 7px; } .tall .seat i { width: 20px; height: 20px; } .tall .seat.on { transform: translateY(-2px); }
+.tall .seat b { font-size: 12px; } .tall .seat small { font-size: 11px; } .tall .seat em { font-size: 14px; }
+.tall .box { padding: 8px 12px; gap: 8px; } .tall .msg { min-height: 19px; }
+/* Dice */
+.die { --s: 46px; position: relative; display: block; width: var(--s); height: var(--s); margin: calc(var(--s) * .16); transform-style: preserve-3d; transition: transform .75s cubic-bezier(.2, .75, .25, 1.05), opacity .2s; }
+.die span { position: absolute; inset: 0; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); padding: 14%; border-radius: 22%; background: linear-gradient(145deg, #fff, #e9e3d8); box-shadow: inset 0 0 calc(var(--s) * .14) rgba(120, 95, 60, .35); backface-visibility: hidden; }
+.die s { width: 74%; height: 74%; place-self: center; border-radius: 50%; background: radial-gradient(circle at 35% 30%, var(--cl, #777), var(--c, #26282c) 55%, var(--cd, #000)); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .45); }
+.die.used { opacity: .32; }
+.roll { display: flex; padding: 4px; border: 0; background: none; perspective: 420px; border-radius: 16px; }
+.roll:disabled { cursor: default; } .roll:not(:disabled) .die { animation: nudge 1.4s ease-in-out infinite; }
+@keyframes nudge { 0%, 70%, 100% { translate: 0 0; } 80% { translate: 0 -7px; } 90% { translate: 0 2px; } }
+/* Power bar for cue and striker games */
+.power { position: relative; width: 100%; height: 46px; padding: 0; border: 1px solid var(--line2); border-radius: 23px; overflow: hidden; background: var(--well); touch-action: none; cursor: grab; }
+.power u { position: absolute; inset: 0; background: linear-gradient(90deg, #2fae66, #f2b10c 55%, #e5383b); clip-path: inset(0 calc(100% - var(--p, 0) * 100%) 0 0); }
+.power span { position: absolute; inset: 0; display: grid; place-items: center; font: 600 13px var(--font); color: var(--text); pointer-events: none; }
+.power.live span { color: #fff; text-shadow: 0 1px 3px #000; }
+.power:disabled { opacity: .4; cursor: default; }
+.conf { position: absolute; top: -20px; width: 9px; height: 15px; z-index: 12; pointer-events: none; animation: conf linear forwards; }
+@keyframes conf { to { transform: translateY(110vh) rotate(900deg); } }
+@media (max-width: 420px) { .vt-hud .vt-btn--sm { padding: 0 9px; letter-spacing: .04em; } }

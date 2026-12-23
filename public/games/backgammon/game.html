@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en" data-voltara-game data-vt-theme="ember">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Backgammon — VOLTARA</title>
+<link rel="canonical" href="https://voltara.dhurta.com/games/backgammon/" />
+<script src="../_shared/themes.js"></script>
+<link rel="stylesheet" href="../_shared/vt.css" />
+<link rel="stylesheet" href="../_shared/table.css" />
+<style>
+  #svg { display: block; width: 100%; height: 100%; filter: drop-shadow(0 18px 28px rgba(0, 0, 0, .5)); }
+  .ck { transition: transform .28s cubic-bezier(.4, 0, .3, 1); pointer-events: none; }
+  .hit { fill: transparent; cursor: default; outline: none; } .hit.can { cursor: pointer; }
+  .hit:focus-visible { stroke: #ffe27a; stroke-width: 4; }
+  .mark { pointer-events: none; opacity: 0; transition: opacity .15s; } .mark.on { opacity: 1; }
+  .ring { opacity: 0; } .ck.can .ring { opacity: 1; animation: rg 1.3s ease-in-out infinite; } .ck.sel .ring { opacity: 1; stroke: #fff; animation: none; } @keyframes rg { 50% { opacity: .35; } }
+  .die { --s: 48px; } .d2 { display: flex; } .tall .box { grid-template-columns: auto 1fr auto; } .tall .msg { text-align: left; } .tall .die { --s: 34px; }
+  @media (max-width: 420px) { .tall .box .row { flex-direction: column; } }
+</style>
+</head>
+<body>
+<div class="vt-app">
+  <div class="vt-hud">
+    <div class="vt-stat accent"><b>Turn</b><span id="turn">White</span></div>
+    <div class="vt-stat"><b>Your pips</b><span id="pip">167</span></div>
+    <div class="vt-stat"><b>Wins</b><span id="wins">0</span></div>
+    <div class="vt-spacer"></div>
+    <button class="vt-btn vt-btn--sm" id="new">New</button>
+  </div>
+  <div class="vt-stage" id="stage">
+    <div class="vt-center"><div class="play" id="play">
+      <div class="board"><svg id="svg" viewBox="0 0 1240 900" role="group" aria-label="Backgammon board"></svg></div>
+      <div class="panel">
+        <div class="seats" id="seats"></div>
+        <div class="box" id="box"><button class="roll d2" id="dice" aria-label="Roll the dice"></button><div class="msg" id="msg" role="status"></div>
+          <div class="row"><button class="vt-btn vt-btn--sm" id="undo">Undo</button><button class="vt-btn vt-btn--sm vt-btn--primary" id="done">Done</button></div></div>
+      </div>
+    </div></div>
+    <div class="vt-overlay" id="ov" hidden></div>
+  </div>
+</div>
+<script src="../_shared/vt.js"></script>
+<script src="../_shared/table.js"></script>
+<script src="rules.js"></script>
+<script>
+(function () {
+  var $ = VT.$, B = Backgammon, ov = $('#ov'), T = TT.timer(), svg = $('#svg'), NAME = ['White', 'Black'], NOISE = [16, 5, 0];
+  var g = null, sel = null, el = [], hist = [], dice = [TT.die($('#dice')), TT.die($('#dice'))], order = [];
+  // g: { s, turn, level, dice: remaining, roll: [a, b], phase: roll | move | busy | over }
+  var PW = 80, R = 37, X0 = 45, BAR = 525, X1 = 605, TOP = 45, BOT = 855, TRAY = 1147;
+  function px(i) { return i < 7 ? X1 + (6 - i) * PW + 40 : i < 13 ? X0 + (12 - i) * PW + 40 : i < 19 ? X0 + (i - 13) * PW + 40 : X1 + (i - 19) * PW + 40; }
+  function spot(p, at, n, total) {
+    if (at === 'off') return [TRAY, p ? TOP + 14 + n * 22 : BOT - 14 - n * 22];
+    var step = Math.min(R * 2 - 3, 330 / Math.max(1, total)), top = at === 'bar' ? p === 0 : at > 12;
+    if (at === 'bar') return [565, p ? 520 + n * Math.min(66, 300 / total) : 380 - n * Math.min(66, 300 / total)];
+    return [px(at), top ? TOP + R + 3 + n * step : BOT - R - 3 - n * step];
+  }
+  function drawBoard() {
+    var h = '<defs><linearGradient id="w" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8a4a26"/><stop offset=".4" stop-color="#4d2411"/><stop offset=".65" stop-color="#6d3719"/><stop offset="1" stop-color="#2f1307"/></linearGradient><radialGradient id="felt" cx=".5" cy=".4" r=".8"><stop offset="0" stop-color="#2e5a4c"/><stop offset="1" stop-color="#173228"/></radialGradient><linearGradient id="ta" x1="0" x2="1"><stop offset="0" stop-color="#e3c088"/><stop offset=".5" stop-color="#f8e3b8"/><stop offset="1" stop-color="#c79a5a"/></linearGradient><linearGradient id="tb" x1="0" x2="1"><stop offset="0" stop-color="#7c1f1c"/><stop offset=".5" stop-color="#b8372f"/><stop offset="1" stop-color="#5d1312"/></linearGradient>' +
+      '<radialGradient id="c0" cx=".36" cy=".28" r=".8"><stop offset="0" stop-color="#fff"/><stop offset=".5" stop-color="#f4e8cf"/><stop offset="1" stop-color="#bda476"/></radialGradient><radialGradient id="c1" cx=".36" cy=".28" r=".8"><stop offset="0" stop-color="#7d7a80"/><stop offset=".45" stop-color="#2c2a2f"/><stop offset="1" stop-color="#070608"/></radialGradient><filter id="in"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-opacity=".5"/></filter></defs>';
+    h += '<rect width="1240" height="900" rx="34" fill="url(#w)"/><g stroke="#ffcf98" stroke-opacity=".1" fill="none">'; for (var i = 0; i < 30; i++) h += '<path d="M0 ' + (i * 31 + 5) + 'C400 ' + (i * 31 - 9) + ' 800 ' + (i * 31 + 19) + ' 1240 ' + (i * 31) + '"/>';
+    h += '</g><rect x="12" y="12" width="1216" height="876" rx="25" fill="none" stroke="#e2b469" stroke-width="3"/>';
+    [[X0, 480], [X1, 480], [1105, 84]].forEach(function (q) { h += '<rect x="' + (q[0] - 5) + '" y="' + (TOP - 5) + '" width="' + (q[1] + 10) + '" height="820" rx="9" fill="#120705"/><rect x="' + q[0] + '" y="' + TOP + '" width="' + q[1] + '" height="810" rx="5" fill="url(#felt)"/>'; });
+    h += '<path d="M1105 450h84" stroke="#120705" stroke-width="14"/>';
+    for (i = 1; i < 25; i++) { var x = px(i), t = i > 12, y = t ? TOP : BOT, e = t ? 1 : -1; h += '<path d="M' + (x - 38) + ' ' + y + 'L' + x + ' ' + (y + e * 345) + 'L' + (x + 38) + ' ' + y + 'Z" fill="url(#' + (i % 2 ? 'ta' : 'tb') + ')" stroke="#0f0503" stroke-opacity=".5" stroke-width="1.5" filter="url(#in)"/><path d="M' + (x - 24) + ' ' + y + 'L' + x + ' ' + (y + e * 250) + 'L' + (x + 24) + ' ' + y + '" fill="none" stroke="' + (i % 2 ? '#8a5a26' : '#f0c98a') + '" stroke-opacity=".5" stroke-width="2"/><text x="' + x + '" y="' + (t ? 34 : 881) + '" text-anchor="middle" font-family="Space Grotesk,sans-serif" font-weight="600" font-size="20" fill="#f0cd92">' + i + '</text>'; }
+    h += '<g stroke="#e2b469" stroke-width="2" fill="#a7772e"><rect x="540" y="180" width="50" height="22" rx="4"/><rect x="540" y="698" width="50" height="22" rx="4"/></g><g id="marks">';
+    for (i = 1; i < 25; i++) h += '<g class="mark" data-m="' + i + '"><path d="M' + (px(i) - 38) + ' ' + (i > 12 ? TOP : BOT) + 'l38 ' + (i > 12 ? 345 : -345) + 'l38 ' + (i > 12 ? -345 : 345) + 'z" fill="#ffe27a" fill-opacity=".4" stroke="#ffe27a" stroke-width="4"/></g>';
+    h += '<g class="mark" data-m="off0"><rect x="1107" y="462" width="80" height="391" rx="6" fill="#ffe27a" fill-opacity=".3" stroke="#ffe27a" stroke-width="4"/></g><g class="mark" data-m="off1"><rect x="1107" y="47" width="80" height="391" rx="6" fill="#ffe27a" fill-opacity=".3" stroke="#ffe27a" stroke-width="4"/></g></g><g id="cks"></g><g id="cnt" font-family="Space Grotesk,sans-serif" font-weight="700" font-size="24" text-anchor="middle" pointer-events="none"></g><g id="hits">';
+    order = []; for (i = 24; i > 0; i--) order.push(i); order.push('bar', 'off');
+    order.forEach(function (k) { var b = k === 'bar' ? [527, 45, 76, 810] : k === 'off' ? [1105, 45, 84, 810] : [px(k) - 40, k > 12 ? TOP : 455, 80, 400]; h += '<rect class="hit" data-k="' + k + '" x="' + b[0] + '" y="' + b[1] + '" width="' + b[2] + '" height="' + b[3] + '" rx="6"/>'; });
+    svg.innerHTML = h + '</g>';
+    el = [0, 1].map(function (p) { var a = []; for (var n = 0; n < 15; n++) { var c = document.createElementNS('http://www.w3.org/2000/svg', 'g'); c.setAttribute('class', 'ck'); c.innerHTML = '<g class="b"><ellipse cx="3" cy="7" rx="' + R + '" ry="' + R + '" fill="#000" fill-opacity=".35"/><circle r="' + R + '" fill="url(#c' + p + ')" stroke="' + (p ? '#000' : '#8f7647') + '" stroke-width="1.5"/><circle r="27" fill="none" stroke="' + (p ? '#8b8790' : '#a98d57') + '" stroke-opacity=".7" stroke-width="2"/><circle r="17" fill="none" stroke="' + (p ? '#8b8790' : '#a98d57') + '" stroke-opacity=".5" stroke-width="1.6"/><path d="M-24 -20A31 31 0 0 1 6 -31" fill="none" stroke="#fff" stroke-opacity="' + (p ? 0.4 : 0.95) + '" stroke-width="4" stroke-linecap="round"/><circle class="ring" r="' + (R + 1) + '" fill="none" stroke="#ffe27a" stroke-width="5"/></g><g class="f" display="none"><rect x="-37" y="-9" width="74" height="18" rx="5" fill="url(#c' + p + ')" stroke="#0006"/></g>'; $('#cks').appendChild(c); a.push({ e: c, at: null }); } return a; });
+  }
+  /** Assigns the 15 physical checkers of each side to the position, moving as few as possible. */
+  function place() {
+    var cnt = '';
+    [0, 1].forEach(function (p) {
+      var want = {}, i; for (i = 1; i < 25; i++) { var c = B.count(g.s, p, i); if (c) want[i] = c; } if (g.s.bar[p]) want.bar = g.s.bar[p]; if (g.s.off[p]) want.off = g.s.off[p];
+      var have = {}, loose = []; el[p].forEach(function (c) { var k = c.at; if (k !== null && (have[k] || 0) < (want[k] || 0)) have[k] = (have[k] || 0) + 1; else loose.push(c); });
+      Object.keys(want).forEach(function (k) { while ((have[k] || 0) < want[k]) { var c = loose.pop(); c.at = k; have[k] = (have[k] || 0) + 1; $('#cks').appendChild(c.e); } });
+      var seen = {}; el[p].slice().sort(function (a, b) { return a.e.compareDocumentPosition(b.e) & 4 ? -1 : 1; }).forEach(function (c) { var k = isNaN(+c.at) ? c.at : +c.at, n = seen[k] = (seen[k] || 0) + 1, q = spot(p, k, n - 1, want[k]); c.top = n === want[k]; c.e.style.transform = 'translate(' + q[0] + 'px,' + q[1] + 'px)'; c.e.querySelector('.b').setAttribute('display', k === 'off' ? 'none' : ''); c.e.querySelector('.f').setAttribute('display', k === 'off' ? '' : 'none'); if (c.top && want[k] > 5 && k !== 'off') cnt += '<text x="' + q[0] + '" y="' + (q[1] + 8) + '" fill="' + (p ? '#fff' : '#3a2408') + '">' + want[k] + '</text>'; });
+    });
+    $('#cnt').innerHTML = cnt;
+  }
+  function who(p) { return g.level < 0 ? NAME[p] : p ? 'Computer' : 'You'; } function say(t) { $('#msg').textContent = t; }
+  function human() { return g.level < 0 || g.turn === 0; }
+  function hud() {
+    var mv = g.phase === 'move' && human() ? B.legal(g.s, g.turn, g.dice) : [], from = mv.map(function (m) { return m[0]; }), to = sel === null ? [] : mv.filter(function (m) { return m[0] === sel; }).map(function (m) { return m[1]; });
+    $('#turn').textContent = who(g.turn); $('#pip').textContent = B.pips(g.s, g.level < 0 ? g.turn : 0); $('#wins').textContent = VT.getBest('wins') || 0;
+    TT.seats([0, 1].map(function (p) { return { name: who(p), cls: p ? 'c-black' : 'c-white', on: g.turn === p && g.phase !== 'over', tag: g.s.off[p], sub: B.pips(g.s, p) + ' pips to go' }; }));
+    $('#dice').disabled = !(g.phase === 'roll' && human()); $('#undo').disabled = !(hist.length && g.phase === 'move'); $('#done').disabled = !(g.phase === 'move' && human() && !mv.length); $('#done').hidden = $('#undo').hidden = !human();
+    // Dim dice as they are spent; doubles are played four times.
+    var left = g.dice.length, dbl = g.roll[0] === g.roll[1]; dice.forEach(function (d, i) { d.el.classList.toggle('used', g.phase === 'move' && (dbl ? left <= (1 - i) * 2 : g.dice.indexOf(g.roll[i]) < 0)); });
+    svg.querySelectorAll('.mark').forEach(function (m) { var k = m.dataset.m; m.classList.toggle('on', k.slice(0, 3) === 'off' ? to.indexOf('off') >= 0 && +k[3] === g.turn : to.indexOf(+k) >= 0); });
+    svg.querySelectorAll('.hit').forEach(function (r) { var k = isNaN(+r.dataset.k) ? r.dataset.k : +r.dataset.k, on = from.indexOf(k) >= 0 || to.indexOf(k) >= 0; r.classList.toggle('can', on); if (on) { r.setAttribute('tabindex', 0); r.setAttribute('role', 'button'); r.setAttribute('aria-label', (to.indexOf(k) >= 0 ? 'Move to ' : 'Pick up from ') + (k === 'bar' ? 'the bar' : k === 'off' ? 'off the board' : 'point ' + k)); } else { r.removeAttribute('tabindex'); r.removeAttribute('role'); r.removeAttribute('aria-label'); } });
+    el.forEach(function (a, p) { a.forEach(function (c) { var k = isNaN(+c.at) ? c.at : +c.at, mine = p === g.turn && c.top; c.e.classList.toggle('sel', mine && sel !== null && k === sel); c.e.classList.toggle('can', mine && sel === null && from.indexOf(k) >= 0); }); });
+    return mv;
+  }
+  function begin() { g.phase = 'roll'; g.dice = []; hist = []; sel = null; TT.save(g); hud(); if (human()) say((g.level < 0 ? NAME[g.turn] + ': tap' : 'Tap') + ' the dice to roll.'); else { say('Computer to roll'); T.wait(500, roll); } }
+  function roll() {
+    if (g.phase !== 'roll') return; g.phase = 'busy'; var a = VT.randInt(1, 6), b = VT.randInt(1, 6); g.roll = [a, b]; g.dice = a === b ? [a, a, a, a] : [a, b]; hud(); dice[0].set(a, true); dice[1].set(b, true); TT.rattle(); say('Rolling…');
+    T.wait(850, function () {
+      g.phase = 'move'; hud(); var mv = B.legal(g.s, g.turn, g.dice);
+      if (!mv.length) { say(who(g.turn) + ' rolled ' + a + ' and ' + b + ', but every move is blocked.'); g.phase = 'busy'; return T.wait(1500, next); }
+      if (human()) return say(g.s.bar[g.turn] ? 'Bring your checker in from the bar first.' : 'Rolled ' + a + ' and ' + b + (a === b ? '. A double: four moves.' : '. Tap a checker.'));
+      say('Computer rolled ' + a + ' and ' + b); var t = B.choose(g.s, g.turn, g.dice, NOISE[g.level]), i = 0;
+      g.phase = 'busy'; (function step() { if (i === t.moves.length) return T.wait(350, next); T.wait(520, function () { var m = t.moves[i++]; act(m); if (!won()) step(); }); })();
+    });
+  }
+  function act(m) { var hit = B.apply(g.s, g.turn, m[0], m[1]); g.dice.splice(g.dice.indexOf(m[2]), 1); place(); VT.beep(hit ? 170 : m[1] === 'off' ? 620 : 340, hit ? 0.15 : 0.05, 'triangle', 0.09); if (hit) say('Hit! The checker goes to the bar.'); }
+  function tap(k) {
+    if (g.phase !== 'move' || !human() || !ov.hidden) return; var mv = B.legal(g.s, g.turn, g.dice);
+    var m = sel === null ? null : mv.filter(function (m) { return m[0] === sel && m[1] === k; }).sort(function (a, b) { return a[2] - b[2]; })[0];
+    if (m) { hist.push([B.clone(g.s), g.dice.slice()]); sel = null; act(m); if (won()) return; mv = hud(); var again = mv.filter(function (q) { return q[0] === k; }); if (!mv.length) say(g.dice.length ? 'No more moves. Tap Done.' : 'Tap Done to finish your turn.'); else if (g.s.bar[g.turn]) { sel = 'bar'; hud(); } else if (again.length) say('Tap a checker for your next move.'); return; }
+    var can = mv.some(function (m) { return m[0] === k; }); sel = can && k !== sel ? k : null;
+    if (can && sel !== null) { VT.beep(500, 0.03, 'triangle', 0.05); say('Tap a highlighted point.'); } hud();
+  }
+  function won() { if (g.s.off[g.turn] < 15) return false; finish(); return true; }
+  function next() { g.turn = 1 - g.turn; begin(); }
+  function finish() {
+    var p = g.turn, o = 1 - p, back = g.s.bar[o] || [1, 2, 3, 4, 5, 6].some(function (r) { return B.count(g.s, o, B.rel(p, r)); }), kind = g.s.off[o] ? 'Single game' : back ? 'Backgammon!' : 'Gammon!';
+    g.phase = 'over'; TT.save(null); var me = g.level < 0 || p === 0; if (g.level >= 0 && me) TT.win(); hud(); say(''); if (me) { TT.confetti(); TT.fanfare(); }
+    VT.overlay(ov, { eyebrow: kind, title: who(p) === 'You' ? 'You win!' : who(p) + ' wins', stats: [['Points', g.s.off[o] ? 1 : back ? 3 : 2, true], ['Pips left', B.pips(g.s, o)]], button: 'Play again', onAction: function () { VT.hide(ov); start(g.level); }, secondary: { label: 'Change opponent', onAction: menu } });
+  }
+  function start(l) { T.cancel(); g = { s: B.setup(), turn: 0, level: l, dice: [], roll: [6, 5], phase: 'roll' }; place(); g.turn = Math.random() < 0.5 ? 0 : 1; begin(); }
+  function menu() {
+    T.cancel(); var x = TT.load(), o = [{ label: 'Easy', onAction: function () { start(0); } }, { label: 'Medium', onAction: function () { start(1); } }, { label: 'Hard', onAction: function () { start(2); } }, { label: '2 players', onAction: function () { start(-1); } }];
+    if (x && x.s && x.s.p) o.unshift({ label: 'Resume game', onAction: function () { g = x; place(); begin(); } });
+    VT.menu(ov, { eyebrow: 'Play the computer or a friend', title: 'Backgammon', sub: 'Race your fifteen checkers home and off the board. Leave one alone and it can be hit. White moves towards point 1.', options: o });
+  }
+  svg.addEventListener('click', function (e) { var r = e.target.closest('.hit'); if (r) tap(isNaN(+r.dataset.k) ? r.dataset.k : +r.dataset.k); });
+  svg.addEventListener('keydown', function (e) { var r = e.target.closest('.hit'); if (r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); tap(isNaN(+r.dataset.k) ? r.dataset.k : +r.dataset.k); } });
+  $('#dice').addEventListener('click', roll); $('#new').addEventListener('click', menu);
+  $('#undo').addEventListener('click', function () { var h = hist.pop(); if (!h || g.phase !== 'move') return; g.s = h[0]; g.dice = h[1]; sel = null; place(); hud(); say('Move taken back.'); });
+  $('#done').addEventListener('click', function () { if (g.phase === 'move') next(); });
+  drawBoard(); g = { s: B.setup(), turn: 0, level: 1, dice: [], roll: [6, 5], phase: 'over' }; dice[0].set(6); dice[1].set(5); place(); TT.fit({ ratio: 1240 / 900, below: 170 }); hud(); menu();
+  if (VT.preview) setTimeout(function () { T.cancel(); var s = B.setup(); [[24, 18], [13, 10], [13, 8], [8, 5], [6, 5]].forEach(function (m) { B.apply(s, 0, m[0], m[1]); }); [[1, 9], [12, 16], [17, 21], [19, 21], [12, 15]].forEach(function (m) { B.apply(s, 1, m[0], m[1]); }); g = { s: s, turn: 0, level: 1, dice: [4, 3], roll: [4, 3], phase: 'move' }; dice[0].set(4); dice[1].set(3); sel = 8; place(); hud(); say('Tap a highlighted point.'); }, 60);
+  VT.ready();
+
+})();
+</script>
+</body>
+</html>

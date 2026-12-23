@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en" data-voltara-game data-vt-theme="walnut">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Carrom — VOLTARA</title>
+<link rel="canonical" href="https://voltara.dhurta.com/games/carrom/" />
+<script src="../_shared/themes.js"></script>
+<link rel="stylesheet" href="../_shared/vt.css" />
+<link rel="stylesheet" href="../_shared/table.css" />
+<style>
+  #cv { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; border-radius: 3.4%; filter: drop-shadow(0 18px 30px rgba(0, 0, 0, .5)); outline: none; }
+  #cv:focus-visible { outline: 2px solid var(--lime); }
+</style>
+</head>
+<body>
+<div class="vt-app">
+  <div class="vt-hud">
+    <div class="vt-stat accent"><b>Turn</b><span id="turn">White</span></div>
+    <div class="vt-stat"><b>Shots</b><span id="shots">0</span></div>
+    <div class="vt-stat"><b>Wins</b><span id="wins">0</span></div>
+    <div class="vt-spacer"></div>
+    <button class="vt-btn vt-btn--sm" id="new">New</button>
+  </div>
+  <div class="vt-stage" id="stage">
+    <div class="vt-center"><div class="play" id="play">
+      <div class="board"><canvas id="cv" tabindex="0" role="application" aria-label="Carrom board. Left and right arrows aim, A and D slide the striker, up and down set power, space shoots."></canvas></div>
+      <div class="panel">
+        <div class="seats" id="seats"></div>
+        <div class="box"><div class="msg" id="msg" role="status"></div><button class="power" id="power" aria-label="Shot power"></button></div>
+      </div>
+    </div></div>
+    <div class="vt-overlay" id="ov" hidden></div>
+  </div>
+</div>
+<script src="../_shared/vt.js"></script>
+<script src="../_shared/table.js"></script>
+<script src="../_shared/discs.js"></script>
+<script src="rules.js"></script>
+<script>
+(function () {
+  var $ = VT.$, C = Carrom, S = C.S, F = 58, ov = $('#ov'), T = TT.timer();
+  var w = C.setup(Math.PI / 6), st = C.newState(), level = 1, phase = 'menu', sx = S / 2, ang = -Math.PI / 2, pow = 0, pots = [], fx = [], shots = 0, acc = 0, drag = null, base = null, k = 1;
+  var NAME = ['White', 'Black'], NOISE = [0.05, 0.016, 0.003];
+  var view = VT.canvas($('#cv'), function () { base = null; }), ctx = view.ctx;
+
+  /* ── Drawing ───────────────────────────────────────────── */
+  function circle(g, x, y, r, fill, stroke, lw) { g.beginPath(); g.arc(x, y, r, 0, 7); if (fill) { g.fillStyle = fill; g.fill(); } if (stroke) { g.lineWidth = lw || 1; g.strokeStyle = stroke; g.stroke(); } }
+  function paintBoard() {
+    base = document.createElement('canvas'); base.width = view.w * view.dpr; base.height = view.h * view.dpr;
+    var g = base.getContext('2d'), i, z = view.w / (S + 2 * F); g.scale(view.dpr * z, view.dpr * z);
+    var fr = g.createLinearGradient(0, 0, S + 2 * F, S + 2 * F); [[0, '#7c3f22'], [0.3, '#4a1f10'], [0.55, '#6b3219'], [1, '#32140a']].forEach(function (q) { fr.addColorStop(q[0], q[1]); });
+    g.fillStyle = fr; g.beginPath(); g.roundRect(0, 0, S + 2 * F, S + 2 * F, 30); g.fill();
+    g.globalAlpha = 0.12; g.strokeStyle = '#ffd9a8'; g.lineWidth = 1;
+    for (i = 0; i < 26; i++) { g.beginPath(); g.moveTo(0, i * 34 + 4); g.bezierCurveTo(260, i * 34 - 6, 560, i * 34 + 16, S + 2 * F, i * 34); g.stroke(); }
+    g.globalAlpha = 1; g.strokeStyle = '#d9a55a'; g.lineWidth = 2.5; g.beginPath(); g.roundRect(14, 14, S + 2 * F - 28, S + 2 * F - 28, 20); g.stroke();
+    g.fillStyle = '#1b0b06'; g.beginPath(); g.roundRect(F - 9, F - 9, S + 18, S + 18, 12); g.fill();
+    g.translate(F, F); g.save(); g.beginPath(); g.rect(0, 0, S, S); g.clip();
+    var bg = g.createRadialGradient(S * 0.42, S * 0.36, 40, S / 2, S / 2, S * 0.78); bg.addColorStop(0, '#f8e2b4'); bg.addColorStop(0.6, '#eccd92'); bg.addColorStop(1, '#cfa35f'); g.fillStyle = bg; g.fillRect(0, 0, S, S);
+    // Birch grain
+    g.lineWidth = 1.1; for (i = 0; i < 120; i++) { var y = (i * 61.8) % S, a = 8 + (i * 37) % 22; g.strokeStyle = 'rgba(150,96,36,' + (0.05 + (i % 5) * 0.014) + ')'; g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(S * 0.3, y - a, S * 0.65, y + a, S, y - a / 2); g.stroke(); }
+    for (var q = 0; q < 4; q++) {
+      g.save(); g.translate(S / 2, S / 2); g.rotate(q * Math.PI / 2); g.translate(-S / 2, -S / 2);
+      g.strokeStyle = '#2a1408'; g.lineWidth = 4; g.beginPath(); g.moveTo(135, S - 101.5); g.lineTo(S - 135, S - 101.5); g.stroke();
+      g.lineWidth = 1.8; g.beginPath(); g.moveTo(135, S - 133.3); g.lineTo(S - 135, S - 133.3); g.stroke();
+      [135, S - 135].forEach(function (x) { circle(g, x, S - 117.4, 15.9, '#b3201c', '#2a1408', 2); circle(g, x, S - 117.4, 9, null, '#f3d08a', 1.6); });
+      // Corner arrow
+      g.lineWidth = 2; g.strokeStyle = '#2a1408'; g.beginPath(); g.moveTo(62, S - 62); g.lineTo(232, S - 232); g.stroke();
+      g.beginPath(); g.arc(224, S - 224, 24, -2.2, 0.62); g.stroke(); g.fillStyle = '#2a1408';
+      g.save(); g.translate(62, S - 62); g.rotate(Math.PI * 0.75); g.beginPath(); g.moveTo(12, 0); g.lineTo(-7, -7); g.lineTo(-7, 7); g.fill(); g.restore();
+      g.restore();
+    }
+    // Centre rosette
+    circle(g, S / 2, S / 2, 85, 'rgba(179,32,28,.08)', '#2a1408', 3); circle(g, S / 2, S / 2, 78, null, '#b3201c', 1.6);
+    for (i = 0; i < 16; i++) { g.save(); g.translate(S / 2, S / 2); g.rotate(i * Math.PI / 8); g.fillStyle = i % 2 ? '#2a1408' : '#b3201c'; g.beginPath(); g.moveTo(0, -74); g.quadraticCurveTo(i % 2 ? 6 : 11, -44, 0, -20); g.quadraticCurveTo(i % 2 ? -6 : -11, -44, 0, -74); g.fill(); g.restore(); }
+    circle(g, S / 2, S / 2, 16.5, '#b3201c', '#2a1408', 2);
+    C.OPT.pockets.forEach(function (p) { var h = g.createRadialGradient(p.x + 3, p.y + 5, 4, p.x, p.y, 25); h.addColorStop(0, '#000'); h.addColorStop(0.8, '#160a05'); h.addColorStop(1, '#3a1d0d'); circle(g, p.x, p.y, 24.5, h, '#8a5a26', 2.5); });
+    // Shade cast by the rails
+    [[0, 0, S, 0, 0, 16], [0, 0, 0, S, 16, 0]].forEach(function (e) { var s = g.createLinearGradient(0, 0, e[4], e[5]); s.addColorStop(0, 'rgba(40,16,4,.45)'); s.addColorStop(1, 'rgba(40,16,4,0)'); g.fillStyle = s; g.fillRect(0, 0, S, S); });
+    g.restore();
+  }
+  var LOOK = { s: ['#ffffff', '#dfe9f5', '#8fa6c2', '#2b62b0'], q: ['#ff8f86', '#d6232a', '#7d0b12', '#ffd9c0'], 0: ['#fffaf0', '#f0dcb2', '#b08c50', '#c39a56'], 1: ['#77695f', '#352a25', '#0e0907', '#8b7768'] };
+  function coin(x, y, r, id, z) {
+    var c = LOOK[C.color(id)]; r *= z === undefined ? 1 : z;
+    if (z === undefined) circle(ctx, x + 2.5, y + 4, r, 'rgba(45,18,4,.38)');
+    var g = ctx.createRadialGradient(x - r * 0.4, y - r * 0.5, r * 0.1, x, y, r); g.addColorStop(0, c[0]); g.addColorStop(0.55, c[1]); g.addColorStop(1, c[2]);
+    circle(ctx, x, y, r, g, c[2], 0.9); circle(ctx, x, y, r * 0.74, null, c[3], r * 0.07); circle(ctx, x, y, r * 0.44, null, c[3], r * 0.055);
+    if (id === 0) { ctx.fillStyle = '#c8232b'; for (var i = 0; i < 6; i++) circle(ctx, x + Math.cos(i * 1.047) * r * 0.59, y + Math.sin(i * 1.047) * r * 0.59, r * 0.075, '#c8232b'); circle(ctx, x, y, r * 0.2, '#2b62b0'); }
+    ctx.beginPath(); ctx.arc(x, y, r * 0.88, 3.6, 5); ctx.lineWidth = r * 0.09; ctx.strokeStyle = 'rgba(255,255,255,' + (id > 10 ? 0.3 : 0.75) + ')'; ctx.stroke();
+  }
+  function render() {
+    if (!base) paintBoard();
+    k = view.w / (S + 2 * F); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, base.width, base.height); ctx.drawImage(base, 0, 0);
+    ctx.setTransform(view.dpr * k, 0, 0, view.dpr * k, F * k * view.dpr, F * k * view.dpr);
+    fx.forEach(function (f) { ctx.globalAlpha = f.t; coin(f.x, f.y, f.r, f.id, 0.5 + f.t * 0.5); ctx.globalAlpha = 1; });
+    var y = C.baseY(st.turn);
+    if (phase === 'aim' || phase === 'show') {
+      var ok = C.free(w, sx, st.turn), t = w.trace(sx, y, C.SR, ang, w.balls[0]);
+      if (phase === 'aim') { ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(43,98,176,.55)'; ctx.beginPath(); ctx.moveTo(C.LO, y); ctx.lineTo(C.HI, y); ctx.stroke(); }
+      ctx.setLineDash([9, 8]); ctx.lineWidth = 2.6; ctx.strokeStyle = 'rgba(20,40,90,.85)'; ctx.beginPath(); ctx.moveTo(sx + Math.cos(ang) * C.SR, y + Math.sin(ang) * C.SR); ctx.lineTo(t.x, t.y); ctx.stroke(); ctx.setLineDash([]);
+      circle(ctx, t.x, t.y, C.SR, 'rgba(255,255,255,.35)', 'rgba(20,40,90,.8)', 1.6);
+      if (t.ball) { var a = Math.atan2(t.ball.y - t.y, t.ball.x - t.x), l = 40 + 60 * Math.max(0, Math.cos(a - ang)); ctx.lineWidth = 3; ctx.strokeStyle = '#c8232b'; ctx.beginPath(); ctx.moveTo(t.ball.x, t.ball.y); ctx.lineTo(t.ball.x + Math.cos(a) * l, t.ball.y + Math.sin(a) * l); ctx.stroke(); }
+      if (pow > 0.04) { ctx.lineWidth = 7; ctx.lineCap = 'round'; ctx.strokeStyle = 'hsl(' + (130 - pow * 130) + ',75%,42%)'; ctx.beginPath(); ctx.moveTo(sx - Math.cos(ang) * (C.SR + 6), y - Math.sin(ang) * (C.SR + 6)); ctx.lineTo(sx - Math.cos(ang) * (C.SR + 6 + pow * 90), y - Math.sin(ang) * (C.SR + 6 + pow * 90)); ctx.stroke(); ctx.lineCap = 'butt'; }
+      coin(sx, y, C.SR, 0); if (!ok) circle(ctx, sx, y, C.SR + 3, 'rgba(220,30,30,.35)', '#d11', 2);
+      else if (phase === 'aim') circle(ctx, sx, y, C.SR + 5, null, 'rgba(43,98,176,.75)', 2);
+    }
+    w.balls.forEach(function (b, i) { if (b.on && (i || phase === 'run')) coin(b.x, b.y, b.r, i); });
+  }
+
+  /* ── Turns ─────────────────────────────────────────────── */
+  function who(p) { return level < 0 ? NAME[p] : p ? 'Computer' : 'You'; }
+  function say(t) { $('#msg').textContent = t; }
+  function hud() {
+    $('#turn').textContent = NAME[st.turn]; $('#shots').textContent = shots; $('#wins').textContent = VT.getBest('wins') || 0;
+    TT.seats([0, 1].map(function (p) { return { name: who(p), cls: p ? 'c-black' : 'c-white', on: st.turn === p && !st.over, tag: 9 - C.left(w, p), sub: st.queen === p ? 'Has the queen' : st.pending === p ? 'Must cover the queen' : C.left(w, p) + ' coins left' }; }));
+    $('#power').disabled = phase !== 'aim';
+  }
+  function begin(note) {
+    phase = 'aim'; pots = []; sx = C.spot(w, S / 2, st.turn); ang = st.turn ? Math.PI / 2 : -Math.PI / 2; w.balls[0].on = false; w.balls[0].x = -999;
+    var ai = level >= 0 && st.turn === 1; if (ai) phase = 'think';
+    TT.save({ b: w.balls, st: st, level: level, shots: shots }); hud();
+    say((note ? note + ' ' : '') + (ai ? 'Computer is lining up…' : (level < 0 ? NAME[st.turn] + ' to play.' : 'Your shot.') + (note ? '' : ' Slide the striker, tap the board to aim, then pull the power bar.')));
+    if (ai) T.wait(note ? 900 : 350, function () {
+      var my = w;
+      DiscWorld.think(C.candidates(w, st), function (c) { return C.score(w, st, c); }, function (l) {
+        if (my !== w || phase !== 'think') return;
+        var c = l[level === 0 ? Math.min(l.length - 1, VT.randInt(0, 4)) : 0]; sx = c.x; ang = c.ang; phase = 'show';
+        T.wait(750, function () { shoot(c.pow, (Math.random() + Math.random() - 1) * NOISE[level]); });
+      });
+    });
+  }
+  function shoot(p, err) { if (!C.free(w, sx, st.turn)) return say('The striker is touching a coin. Slide it clear first.'); C.shoot(w, sx, st.turn, ang + (err || 0), p); shots++; phase = 'run'; acc = 0; pow = 0; pots = []; hud(); VT.beep(240, 0.05, 'triangle', 0.09); }
+  function ev(t, a, b, s) {
+    if (t === 'pot') { pots.push(a.id); fx.push({ x: a.x, y: a.y, r: a.r, id: a.id, t: 1 }); VT.beep(a.id ? 520 : 130, 0.12, 'triangle', 0.09); }
+    else if (s > 90) VT.beep(t === 'hit' ? 900 + Math.random() * 200 : 260, 0.025, 'triangle', Math.min(0.08, s / 14000));
+  }
+  function update(dt) {
+    fx = fx.filter(function (f) { return (f.t -= dt * 3.5) > 0; });
+    if (phase === 'aim') { var turn = (VT.keys.has('ArrowRight') ? 1 : 0) - (VT.keys.has('ArrowLeft') ? 1 : 0), sl = (VT.keys.has('KeyD') ? 1 : 0) - (VT.keys.has('KeyA') ? 1 : 0), up = (VT.keys.has('ArrowUp') ? 1 : 0) - (VT.keys.has('ArrowDown') ? 1 : 0); ang += turn * dt * 0.7; if (sl) sx = VT.clamp(sx + sl * dt * 220, C.LO, C.HI); if (up) power.set(pow + up * dt * 0.7); }
+    if (phase !== 'run') return;
+    acc += dt; while (acc >= DiscWorld.DT) { acc -= DiscWorld.DT; w.step(ev); if (!w.moving()) return settled(); }
+  }
+  function settled() {
+    var r = C.judge(w, st, pots);
+    if (st.over) return finish();
+    begin(r.note || (r.again ? 'Good shot, go again.' : ''));
+  }
+  function finish() {
+    phase = 'over'; TT.save(null); var o = st.over, me = level < 0 || o.winner === 0; if (level >= 0 && me) TT.win(); hud(); say('');
+    if (me) { TT.confetti(); TT.fanfare(); }
+    VT.overlay(ov, { eyebrow: 'Board finished', title: who(o.winner) === 'You' ? 'You win!' : who(o.winner) + ' wins', stats: [['Points', o.points, true], ['Shots', shots]], button: 'Play again', onAction: function () { VT.hide(ov); start(level); }, secondary: { label: 'Change opponent', onAction: menu } });
+  }
+  function start(l) { T.cancel(); level = l; w = C.setup(Math.PI / 6); st = C.newState(); shots = 0; fx = []; begin(); $('#cv').focus({ preventScroll: true }); }
+  function resume(x) { T.cancel(); level = x.level; st = x.st; shots = x.shots; w = C.setup(); w.balls.forEach(function (b, i) { Object.assign(b, x.b[i]); }); begin(); }
+  function menu() {
+    T.cancel(); phase = 'menu'; var x = TT.load();
+    var o = [{ label: 'Easy', onAction: function () { start(0); } }, { label: 'Medium', onAction: function () { start(1); } }, { label: 'Hard', onAction: function () { start(2); } }, { label: '2 players', onAction: function () { start(-1); } }];
+    if (x && x.b && x.st) o.unshift({ label: 'Resume game', onAction: function () { resume(x); } });
+    VT.menu(ov, { eyebrow: 'Play the computer or a friend', title: 'Carrom', sub: 'Flick the striker to pocket all nine of your coins. Pocket the red queen too, and cover it with one of your own.', options: o });
+  }
+
+  /* ── Input ─────────────────────────────────────────────── */
+  function at(e) { var r = $('#cv').getBoundingClientRect(); return [(e.clientX - r.left) / k - F, (e.clientY - r.top) / k - F]; }
+  function aim(p) { var dx = p[0] - sx, dy = p[1] - C.baseY(st.turn); if (Math.hypot(dx, dy) > C.SR) ang = Math.atan2(dy, dx); }
+  $('#cv').addEventListener('pointerdown', function (e) { if (phase !== 'aim') return; var p = at(e); this.setPointerCapture(e.pointerId); drag = Math.hypot(p[0] - sx, p[1] - C.baseY(st.turn)) < C.SR * 1.9 ? 'move' : 'aim'; if (drag === 'aim') aim(p); });
+  $('#cv').addEventListener('pointermove', function (e) { if (!drag || phase !== 'aim') return; var p = at(e); if (drag === 'move') sx = VT.clamp(p[0], C.LO, C.HI); else aim(p); });
+  ['pointerup', 'pointercancel'].forEach(function (n) { $('#cv').addEventListener(n, function () { if (drag === 'move' && !C.free(w, sx, st.turn)) sx = C.spot(w, sx, st.turn); drag = null; }); });
+  var power = TT.power($('#power'), function (p) { pow = p; }, function (p) { if (phase === 'aim') shoot(p); });
+  window.addEventListener('keydown', function (e) { if (e.code === 'Space' && !e.repeat && phase === 'aim' && ov.hidden) { e.preventDefault(); var p = pow; power.set(0); shoot(p > 0.04 ? p : 0.6); } });
+  $('#power').addEventListener('keyup', function (e) { if (e.code === 'Space') e.preventDefault(); });
+  $('#new').addEventListener('click', menu);
+
+  TT.fit({ ratio: 1, below: 172 }); hud(); menu();
+  if (VT.preview) setTimeout(function () {
+    document.activeElement.blur(); T.cancel(); level = 1; w = C.setup(Math.PI / 6); st = C.newState();
+    [[300, -1.62, 0.95], [420, -1.4, 0.7], [250, -1.2, 0.8]].forEach(function (q, i) { st.turn = i % 2; C.shoot(w, C.spot(w, q[0], st.turn), st.turn, st.turn ? -q[1] : q[1], q[2]); w.settle(); });
+    if (!w.balls[1].on) { w.balls[1].on = true; w.balls[1].x = 420; w.balls[1].y = 300; } w.balls[0].on = false;
+    st.turn = 0; phase = 'aim'; shots = 6; var b = C.candidates(w, st)[0]; sx = b.x; ang = b.ang; hud(); say('Your shot.');
+  }, 80);
+  VT.loop(update, render).start();
+  VT.ready();
+
+})();
+</script>
+</body>
+</html>

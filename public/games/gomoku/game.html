@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en" data-voltara-game data-vt-theme="paper">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Gomoku — VOLTARA</title>
+<link rel="canonical" href="https://voltara.dhurta.com/games/gomoku/" />
+<script src="../_shared/themes.js"></script>
+<link rel="stylesheet" href="../_shared/vt.css" />
+<link rel="stylesheet" href="../_shared/table.css" />
+<style>
+  #svg { display: block; width: 100%; height: 100%; border-radius: 1.6%; box-shadow: 0 2px 0 #b07b33, 0 8px 0 #96642a, 0 9px 0 #6f4718, 0 26px 40px rgba(0, 0, 0, .35); cursor: pointer; outline: none; touch-action: manipulation; }
+  .st { animation: drop .18s ease-out; } @keyframes drop { from { transform: scale(1.5); opacity: 0; } } .st { transform-box: fill-box; transform-origin: center; }
+  #svg:not(:focus-visible) #cur { opacity: 0; }
+</style>
+</head>
+<body>
+<div class="vt-app">
+  <div class="vt-hud">
+    <div class="vt-stat accent"><b>Turn</b><span id="turn">Black</span></div>
+    <div class="vt-stat"><b>Move</b><span id="mv">0</span></div>
+    <div class="vt-stat"><b>Wins</b><span id="wins">0</span></div>
+    <div class="vt-spacer"></div>
+    <button class="vt-btn vt-btn--sm" id="undo">Undo</button>
+    <button class="vt-btn vt-btn--sm" id="new">New</button>
+  </div>
+  <div class="vt-stage" id="stage">
+    <div class="vt-center"><div class="play" id="play">
+      <div class="board"><svg id="svg" viewBox="0 0 640 640" tabindex="0" role="application" aria-label="Gomoku board, 15 by 15. Arrow keys move, Enter places a stone."></svg></div>
+      <div class="panel">
+        <div class="seats" id="seats"></div>
+        <div class="box"><div class="msg" id="msg" role="status"></div></div>
+      </div>
+    </div></div>
+    <div class="vt-overlay" id="ov" hidden></div>
+  </div>
+</div>
+<script src="../_shared/vt.js"></script>
+<script src="../_shared/table.js"></script>
+<script src="engine.js"></script>
+<script>
+(function () {
+  var $ = VT.$, E = Gomoku, N = 15, O = 40, ov = $('#ov'), T = TT.timer(), svg = $('#svg'), NAME = ['', 'Black', 'White'], L = 'ABCDEFGHJKLMNOP';
+  var g = null, b = new Int8Array(225), cur = 112;
+  // g: { log: [cell], level (-1 for two players), over: null | line | 'draw' }
+  function xy(i) { return [O + (i % N) * O, O + (i / N | 0) * O]; }
+  function drawBoard() {
+    var h = '<defs><linearGradient id="kaya" x1="0" x2="1" y2=".25"><stop offset="0" stop-color="#f3cd86"/><stop offset=".5" stop-color="#e6b566"/><stop offset="1" stop-color="#d9a14e"/></linearGradient><radialGradient id="s1" cx=".35" cy=".28" r=".75"><stop offset="0" stop-color="#8b8f96"/><stop offset=".35" stop-color="#33363b"/><stop offset="1" stop-color="#050506"/></radialGradient><radialGradient id="s2" cx=".36" cy=".3" r=".8"><stop offset="0" stop-color="#fff"/><stop offset=".6" stop-color="#f3f0e8"/><stop offset="1" stop-color="#bdb6a4"/></radialGradient></defs><rect width="640" height="640" fill="url(#kaya)"/><g fill="none" stroke="#9c6420">';
+    for (var i = 0; i < 46; i++) { var x = i * 14.3 + (i * 7 % 5), w = 9 + (i * 13) % 17; h += '<path stroke-opacity="' + (0.07 + (i % 4) * 0.045) + '" stroke-width="' + (1 + i % 3) + '" d="M' + x + ' 0C' + (x + w) + ' 200 ' + (x - w) + ' 430 ' + (x + w / 2) + ' 640"/>'; }
+    h += '</g><g stroke="#3b2409" stroke-width="1.2">'; for (i = 0; i < N; i++) h += '<path d="M40 ' + (O + i * O) + 'H600M' + (O + i * O) + ' 40V600"/>';
+    h += '</g><rect x="40" y="40" width="560" height="560" fill="none" stroke="#3b2409" stroke-width="2.6"/>'; [48, 56, 112, 168, 176].forEach(function (i) { var p = xy(i); h += '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="4.4" fill="#3b2409"/>'; });
+    h += '<g font-family="Space Grotesk,sans-serif" font-size="11" font-weight="600" fill="#6d430f" text-anchor="middle">'; for (i = 0; i < N; i++) h += '<text x="' + (O + i * O) + '" y="17">' + L[i] + '</text><text x="13" y="' + (O + i * O + 4) + '">' + (N - i) + '</text>';
+    svg.innerHTML = h + '</g><g id="stones"></g><g id="fx"></g><circle id="ghost" r="17" opacity="0" pointer-events="none"/><rect id="cur" width="36" height="36" rx="8" fill="none" stroke="#2f6b4f" stroke-width="3"/>';
+  }
+  function stone(i, c, last) { var p = xy(i); return '<g class="' + (last ? 'st' : '') + '"><ellipse cx="' + (p[0] + 2) + '" cy="' + (p[1] + 4) + '" rx="18" ry="17.5" fill="#3b2409" fill-opacity=".4"/><circle cx="' + p[0] + '" cy="' + p[1] + '" r="18" fill="url(#s' + c + ')"/>' + (c === 2 ? '<path d="M' + (p[0] - 11) + ' ' + (p[1] + 6) + 'q11 5 22 0M' + (p[0] - 13) + ' ' + p[1] + 'q13 5 26 0" stroke="#c9c1ae" stroke-opacity=".6" fill="none"/>' : '') + '</g>'; }
+  function turn() { return g.log.length % 2 + 1; } function who(c) { return g.level < 0 ? NAME[c] : c === 1 ? 'You' : 'Computer'; } function say(t) { $('#msg').textContent = t; }
+  function draw() {
+    b.fill(0); g.log.forEach(function (i, n) { b[i] = n % 2 + 1; }); var last = g.log[g.log.length - 1], h = '';
+    $('#stones').innerHTML = g.log.map(function (i, n) { return stone(i, n % 2 + 1, i === last); }).join('');
+    if (last !== undefined) { var p = xy(last); h += '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="5" fill="#e0362c"/>'; }
+    if (g.over && g.over !== 'draw') { var a = xy(g.over[0]), z = xy(g.over[g.over.length - 1]); h += '<path d="M' + a.join(' ') + 'L' + z.join(' ') + '" stroke="#e0362c" stroke-width="7" stroke-linecap="round" opacity=".85"/>'; }
+    $('#fx').innerHTML = h; var q = xy(cur); $('#cur').setAttribute('x', q[0] - 18); $('#cur').setAttribute('y', q[1] - 18); $('#ghost').setAttribute('opacity', 0);
+    $('#turn').textContent = NAME[turn()]; $('#mv').textContent = g.log.length; $('#wins').textContent = VT.getBest('wins') || 0; $('#undo').disabled = !g.log.length || !!g.over || busy();
+    TT.seats([1, 2].map(function (c) { return { name: who(c), cls: c === 1 ? 'c-black' : 'c-white', on: !g.over && turn() === c, sub: NAME[c] + ' stones' }; }));
+  }
+  function busy() { return g.level >= 0 && turn() === 2; }
+  function play(i) {
+    if (g.over || b[i]) return; var c = turn(); g.log.push(i); b[i] = c; VT.beep(c === 1 ? 520 : 640, 0.05, 'triangle', 0.1); var w = E.win(b, i);
+    if (w) g.over = w; else if (g.log.length === 225) g.over = 'draw'; draw();
+    if (g.over) { TT.save(null); say(''); return T.wait(900, finish); }
+    TT.save(g); prompt();
+  }
+  function prompt() { if (busy()) { say('Computer is thinking…'); T.wait(320, function () { play(E.choose(b, 2, g.level)); }); } else say(g.log.length ? (g.level < 0 ? NAME[turn()] + ' to play.' : 'Your move.') : 'Black starts. Tap any crossing.'); }
+  function finish() {
+    var d = g.over === 'draw', c = d ? 0 : b[g.over[0]], me = !d && (g.level < 0 || c === 1); if (me && g.level >= 0) TT.win(); if (me) { TT.confetti(); TT.fanfare(); } $('#wins').textContent = VT.getBest('wins') || 0;
+    VT.overlay(ov, { eyebrow: d ? 'Board full' : 'Five in a row', title: d ? 'Draw' : who(c) === 'You' ? 'You win!' : who(c) + ' wins', stats: [['Moves', g.log.length]], button: 'Play again', onAction: function () { VT.hide(ov); start(g.level); }, secondary: { label: 'Change opponent', onAction: menu } });
+  }
+  function start(l) { T.cancel(); g = { log: [], level: l, over: null }; cur = 112; draw(); prompt(); }
+  function menu() {
+    T.cancel(); var x = TT.load(), o = [{ label: 'Easy', onAction: function () { start(0); } }, { label: 'Medium', onAction: function () { start(1); } }, { label: 'Hard', onAction: function () { start(2); } }, { label: '2 players', onAction: function () { start(-1); } }];
+    if (x && x.log && x.log.length) o.unshift({ label: 'Resume game', onAction: function () { g = x; draw(); prompt(); } });
+    VT.menu(ov, { eyebrow: 'Five in a row', title: 'Gomoku', sub: 'Take turns placing stones. The first unbroken line of five, in any direction, wins.', options: o });
+  }
+  function at(e) { var r = svg.getBoundingClientRect(), x = Math.round(((e.clientX - r.left) / r.width * 640 - O) / O), y = Math.round(((e.clientY - r.top) / r.height * 640 - O) / O); return x < 0 || y < 0 || x >= N || y >= N ? -1 : y * N + x; }
+  svg.addEventListener('click', function (e) { var i = at(e); if (i >= 0 && ov.hidden && !busy()) { cur = i; play(i); } });
+  svg.addEventListener('pointermove', function (e) { if (e.pointerType === 'touch') return; var i = at(e), q = $('#ghost'), ok = i >= 0 && !b[i] && !g.over && !busy(); q.setAttribute('opacity', ok ? 0.5 : 0); if (ok) { var p = xy(i); q.setAttribute('cx', p[0]); q.setAttribute('cy', p[1]); q.setAttribute('fill', 'url(#s' + turn() + ')'); } });
+  svg.addEventListener('pointerleave', function () { $('#ghost').setAttribute('opacity', 0); });
+  svg.addEventListener('keydown', function (e) { var d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (d) { var x = VT.clamp(cur % N + d[0], 0, 14), y = VT.clamp((cur / N | 0) + d[1], 0, 14); cur = y * N + x; var q = xy(cur); $('#cur').setAttribute('x', q[0] - 18); $('#cur').setAttribute('y', q[1] - 18); } else if ((e.key === 'Enter' || e.key === ' ') && !busy()) { e.preventDefault(); play(cur); } });
+  $('#undo').addEventListener('click', function () { if (g.over || busy()) return; g.log.splice(g.level < 0 ? -1 : -2); TT.save(g); draw(); say('Move taken back.'); });
+  $('#new').addEventListener('click', menu);
+  drawBoard(); g = { log: [], level: 1, over: null }; draw(); TT.fit({ ratio: 1, below: 130 }); menu();
+  if (VT.preview) setTimeout(function () { T.cancel(); g = { log: [112, 97, 113, 111, 98, 128, 83, 68, 127, 141, 96, 126, 82, 142, 84, 85, 99, 114, 100, 81, 69, 54], level: 1, over: null }; draw(); say('Your move.'); }, 60);
+  VT.ready();
+
+})();
+</script>
+</body>
+</html>

@@ -5,22 +5,27 @@ import { AdSlot } from '../components/AdSlot';
 import { FavoriteButton } from '../components/FavoriteButton';
 import { GameGrid } from '../components/GameGrid';
 import { GameMetadata } from '../components/GameMetadata';
+import { LocalGameInfo } from '../components/LocalGameInfo';
 import { GamePlayer } from '../components/GamePlayer';
 import { ReportDialog } from '../components/ReportDialog';
 import { Section } from '../components/Section';
 import { categoryName } from '../data/categories';
 import { getGame } from '../data/games';
+import { getLocal, langs } from '../data/games/local';
 import { useDocumentMeta } from '../hooks/useDocumentMeta';
 import { relatedGames } from '../lib/recommend';
-import { gameMeta } from '../lib/seo';
+import { gameMeta, localMeta } from '../lib/seo';
 import { store } from '../lib/storage';
 import NotFoundPage from './NotFoundPage';
 import { categoryUrl } from '../lib/routes';
 
 export default function GamePage() {
-  const { slug } = useParams();
-  const game = getGame(slug);
-  useDocumentMeta(game ? gameMeta(game) : null);
+  const { slug, lang } = useParams();
+  const found = getGame(slug);
+  const local = found ? getLocal(found.slug, lang) : undefined;
+  // An unknown language is a page that does not exist.
+  const game = lang && !local ? undefined : found;
+  useDocumentMeta(game ? (local ? localMeta(game, local) : gameMeta(game)) : null);
 
   const [focus, setFocus] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
@@ -102,7 +107,7 @@ export default function GamePage() {
             <ChevronRight size={14} />
           </li>
           <li aria-current="page" className="crumbs__current">
-            {game.title}
+            {local ? local.name : game.title}
           </li>
         </ol>
         <FavoriteButton slug={game.slug} title={game.title} />
@@ -113,9 +118,9 @@ export default function GamePage() {
       <div className="game-page__below">
         <AdSlot id="game-below" size="leaderboard" className="ad--inline ad--below-player" />
         <AdSlot id="game-mobile" size="mobile" className="ad--inline ad--mobile-only" />
-        <GameMetadata game={game} />
+        {local ? <LocalGameInfo game={game} page={local} /> : <GameMetadata game={game} />}
         {related.length > 0 && (
-          <Section id="related" title="Related Games" viewAll={categoryUrl(game.category)}>
+          <Section id="related" title={local ? langs[local.lang].more : 'Related Games'} viewAll={categoryUrl(game.category)}>
             <GameGrid games={related} variant="row" label="Related games" />
           </Section>
         )}

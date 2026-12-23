@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en" data-voltara-game data-vt-theme="walnut">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Mancala — VOLTARA</title>
+<link rel="canonical" href="https://voltara.dhurta.com/games/mancala/" />
+<script src="../_shared/themes.js"></script>
+<link rel="stylesheet" href="../_shared/vt.css" />
+<link rel="stylesheet" href="../_shared/table.css" />
+<style>
+  .board { border-radius: calc(min(var(--w), var(--h)) * .24); background: linear-gradient(145deg, #b77a3f, #7d4a20 40%, #9c6430 68%, #5b3212); box-shadow: 0 22px 44px rgba(0, 0, 0, .5), inset 0 3px 3px rgba(255, 224, 175, .6), inset 0 -5px 9px rgba(0, 0, 0, .45); }
+  .board::before { content: ''; position: absolute; inset: 0; border-radius: inherit; opacity: .35; background: repeating-linear-gradient(93deg, transparent 0 11px, #4a270d55 11px 12px, transparent 12px 27px, #ffdca822 27px 29px); }
+  .pit { position: absolute; padding: 0; border: 0; border-radius: 50%; background: radial-gradient(circle at 50% 62%, #8d5a2b, #55300f 62%, #371c07); box-shadow: inset 0 9px 16px rgba(0, 0, 0, .65), 0 2px 1px rgba(255, 222, 170, .45); cursor: default; }
+  .pit.store { border-radius: 999px; }
+  .pit.can { cursor: pointer; } .pit.can::after { content: ''; position: absolute; inset: -4px; border-radius: inherit; border: 3px solid var(--lime); animation: rg 1.4s ease-in-out infinite; } @keyframes rg { 50% { opacity: .3; } }
+  .pit.can:hover { filter: brightness(1.2); } .pit.last { filter: brightness(1.25); }
+  .n { position: absolute; transform: translate(-50%, -50%); min-width: 26px; padding: 3px 7px; border-radius: 13px; background: #2b1406; border: 1px solid #d9a55a88; color: #ffe9c4; font: 700 14px var(--mono); text-align: center; pointer-events: none; }
+  .bd { position: absolute; left: 0; top: 0; width: var(--b); height: var(--b); margin: calc(var(--b) / -2); border-radius: 50%; pointer-events: none; transition: transform .24s cubic-bezier(.3, 0, .3, 1); background: radial-gradient(circle at 32% 26%, #fff 0 8%, transparent 22%), radial-gradient(circle at 66% 76%, var(--l), transparent 46%), radial-gradient(circle at 40% 36%, var(--m), var(--d) 78%); box-shadow: 0 3px 5px rgba(0, 0, 0, .5); }
+</style>
+</head>
+<body>
+<div class="vt-app">
+  <div class="vt-hud">
+    <div class="vt-stat accent"><b>Turn</b><span id="turn">You</span></div>
+    <div class="vt-stat"><b>Best win</b><span id="best">0</span></div>
+    <div class="vt-stat"><b>Wins</b><span id="wins">0</span></div>
+    <div class="vt-spacer"></div>
+    <button class="vt-btn vt-btn--sm" id="undo">Undo</button>
+    <button class="vt-btn vt-btn--sm" id="new">New</button>
+  </div>
+  <div class="vt-stage" id="stage">
+    <div class="vt-center"><div class="play" id="play">
+      <div class="board" id="board" role="group" aria-label="Mancala board"></div>
+      <div class="panel">
+        <div class="seats" id="seats"></div>
+        <div class="box"><div class="msg" id="msg" role="status"></div></div>
+      </div>
+    </div></div>
+    <div class="vt-overlay" id="ov" hidden></div>
+  </div>
+</div>
+<script src="../_shared/vt.js"></script>
+<script src="../_shared/table.js"></script>
+<script src="rules.js"></script>
+<script>
+(function () {
+  var $ = VT.$, M = Mancala, ov = $('#ov'), T = TT.timer(), board = $('#board');
+  var GEM = [['#ff9d8a', '#e23b3b', '#7c0f1c'], ['#9fe8ff', '#2391d8', '#0a3a72'], ['#c9ff9d', '#36a84a', '#0d4f22'], ['#fff1a0', '#f0ad18', '#8a5200'], ['#e8b8ff', '#9246d8', '#401072'], ['#ffffff', '#d5dbe4', '#7d8794']];
+  var g = null, hold = [], bead = [], pit = [], num = [], tall = false, W = 100, H = 100, hist = [];
+  // g: { b: counts, turn, level, phase: move | busy | over }; hold[i]: bead ids in pit i
+  for (var i = 0; i < 14; i++) (function (i) { var e = document.createElement(i % 7 === 6 ? 'div' : 'button'); e.className = 'pit' + (i % 7 === 6 ? ' store' : ''); e.addEventListener('click', function () { tap(i); }); board.appendChild(e); pit.push(e); })(i);
+  for (i = 0; i < 48; i++) { var d = document.createElement('div'), c = GEM[i * 5 % 6]; d.className = 'bd'; d.style.cssText = '--l:' + c[0] + ';--m:' + c[1] + ';--d:' + c[2]; board.appendChild(d); bead.push(d); }
+  for (i = 0; i < 14; i++) { d = document.createElement('div'); d.className = 'n'; board.appendChild(d); num.push(d); }
+  /** Centre and radii of pit i on a 100 × 38 landscape board; the portrait board is the same turned a quarter clockwise. */
+  function geo(i) { var s = i % 7 === 6, x = s ? (i === 6 ? 93 : 7) : i < 6 ? 19.5 + i * 12.2 : 19.5 + (12 - i) * 12.2, y = s ? 19 : i < 6 ? 27.6 : 10.4, k = (tall ? H : W) / 100, rx = s ? 4.6 : 5.4, ry = s ? 13 : 5.4; return tall ? { x: (38 - y) * k, y: x * k, rx: ry * k, ry: rx * k, k: k } : { x: x * k, y: y * k, rx: rx * k, ry: ry * k, k: k }; }
+  function size(w, h) {
+    W = w; H = h; tall = h > w; var k = Math.max(w, h) / 100; board.style.setProperty('--b', 2.9 * k + 'px');
+    for (var i = 0; i < 14; i++) { var q = geo(i); pit[i].style.cssText = 'left:' + (q.x - q.rx) + 'px;top:' + (q.y - q.ry) + 'px;width:' + q.rx * 2 + 'px;height:' + q.ry * 2 + 'px'; var s = i % 7 === 6, nx = q.x, ny = q.y; if (s) { if (tall) nx += (i === 6 ? -1 : 1) * 15.4 * k; else ny += (i === 6 ? -1 : 1) * 15.4 * k; } else if (tall) nx += (i < 6 ? -1 : 1) * 7.3 * k; else ny += (i < 6 ? 1 : -1) * 7.3 * k; num[i].style.left = nx + 'px'; num[i].style.top = ny + 'px'; }
+    if (g) place();
+  }
+  function rest(i, n, id) { var q = geo(i), a = n * 2.4 + id * 0.35, st = i % 7 === 6, r = st ? Math.sqrt((n % 26 + 0.4) / 26) : n ? Math.sqrt(((n - 1) % 9 + 1.6) / 10.5) : 0.1; return [q.x + Math.cos(a) * r * (q.rx - 1.7 * q.k), q.y + Math.sin(a) * r * (q.ry - 1.7 * q.k) - Math.floor(n / (st ? 26 : 10)) * q.k * 0.8]; }
+  function set(id, i, n) { var p = rest(i, n, id); bead[id].style.transform = 'translate(' + p[0] + 'px,' + p[1] + 'px)'; bead[id].style.zIndex = 1 + n; }
+  function place() { hold.forEach(function (h, i) { h.forEach(function (id, n) { set(id, i, n); }); num[i].textContent = h.length; }); }
+  function fromCounts() { var id = 0; hold = g.b.map(function (n) { var a = []; while (n--) a.push(id++); return a; }); place(); }
+  function who(p) { return g.level < 0 ? 'Player ' + (p + 1) : p ? 'Computer' : 'You'; } function say(t) { $('#msg').textContent = t; }
+  function human() { return g.level < 0 || g.turn === 0; }
+  function hud() {
+    var can = g.phase === 'move' && human() ? M.legal(g.b, g.turn) : []; $('#turn').textContent = who(g.turn); $('#best').textContent = VT.getBest('seeds') || 0; $('#wins').textContent = VT.getBest('wins') || 0; $('#undo').disabled = !hist.length || g.phase !== 'move' || !human();
+    TT.seats([0, 1].map(function (p) { return { name: who(p), cls: p ? 'c-blue' : 'c-red', on: g.turn === p && g.phase !== 'over', tag: hold[M.store(p)].length, sub: tall ? (p ? 'Right column' : 'Left column') : p ? 'Top row' : 'Bottom row' }; }));
+    pit.forEach(function (e, i) { var on = can.indexOf(i) >= 0; e.classList.toggle('can', on); if (i % 7 !== 6) { e.disabled = !on; e.setAttribute('aria-label', who(i > 6 ? 1 : 0) + ', pit ' + (i % 7 + 1) + ', ' + hold[i].length + ' seeds'); } });
+  }
+  function begin(note) { g.phase = 'move'; TT.save(g); hud(); say((note ? note + ' ' : '') + (human() ? (g.level < 0 ? who(g.turn) + ', pick a pit.' : note ? '' : 'Pick one of your pits to sow.') : note ? '' : 'Computer is thinking…')); if (!human()) T.wait(note ? 950 : 600, function () { sow(M.choose(g.b, g.turn, g.level)); }); }
+  function tap(i) { if (g.phase !== 'move' || !human() || !ov.hidden || M.legal(g.b, g.turn).indexOf(i) < 0) return; hist.push([g.b.slice(), g.turn]); sow(i); }
+  function sow(i) {
+    var p = g.turn, r = M.sow(g.b, p, i), n = 0; g.phase = 'busy'; hud(); var hand = hold[i]; hold[i] = []; num[i].textContent = 0;
+    (function step() {
+      if (!hand.length) return T.wait(260, end);
+      var k = r.path[n++], id = hand.pop(); hold[k].push(id); set(id, k, hold[k].length - 1); bead[id].style.zIndex = 60; num[k].textContent = hold[k].length; pit[k].classList.add('last'); setTimeout(function () { pit[k].classList.remove('last'); }, 240); VT.beep(k % 7 === 6 ? 720 : 440 + n * 18, 0.05, 'triangle', 0.08); T.wait(190, step);
+    })();
+    function end() {
+      if (r.capture) { var st = M.store(p), got = hold[r.capture[0]].concat(hold[r.capture[1]]); hold[r.capture[0]] = []; hold[r.capture[1]] = []; hold[st] = hold[st].concat(got); place(); VT.beep(560, 0.2, 'triangle', 0.09); }
+      var note = r.capture ? who(p) + ' captured ' + got.length + ' seeds!' : r.again ? (who(p) === 'You' ? 'You go' : who(p) + ' goes') + ' again.' : '';
+      hud();
+      if (r.over) return T.wait(700, function () { for (var q = 0; q < 2; q++) for (var j = q * 7; j < q * 7 + 6; j++) { hold[M.store(q)] = hold[M.store(q)].concat(hold[j]); hold[j] = []; } place(); g.phase = 'over'; hud(); T.wait(700, finish); });
+      if (!r.again) g.turn = 1 - p; T.wait(r.capture ? 500 : 0, function () { begin(note); });
+    }
+  }
+  function finish() {
+    TT.save(null); var a = g.b[6], z = g.b[13], me = a > z; say(''); if (g.level >= 0 && me) { TT.win(); VT.submit(a, { key: 'seeds' }); } if (me || (g.level < 0 && a !== z)) { TT.confetti(); TT.fanfare(); }
+    VT.overlay(ov, { eyebrow: 'All seeds counted', title: a === z ? 'Draw' : who(me ? 0 : 1) === 'You' ? 'You win!' : who(me ? 0 : 1) + ' wins', stats: [[who(0), a, me], [who(1), z, z > a]], button: 'Play again', onAction: function () { VT.hide(ov); start(g.level); }, secondary: { label: 'Change opponent', onAction: menu } });
+  }
+  function start(l) { T.cancel(); g = { b: M.setup(), turn: 0, level: l, phase: 'move' }; hist = []; fromCounts(); begin(); }
+  function menu() {
+    T.cancel(); var x = TT.load(), o = [{ label: 'Easy', onAction: function () { start(0); } }, { label: 'Medium', onAction: function () { start(1); } }, { label: 'Hard', onAction: function () { start(2); } }, { label: '2 players', onAction: function () { start(-1); } }];
+    if (x && x.b && x.b.length === 14) o.unshift({ label: 'Resume game', onAction: function () { g = x; hist = []; fromCounts(); begin(); } });
+    VT.menu(ov, { eyebrow: 'Kalah rules, four seeds a pit', title: 'Mancala', sub: 'Scoop a pit and sow the seeds one by one. End in your store to go again; end in your own empty pit to capture.', options: o });
+  }
+  $('#undo').addEventListener('click', function () { var h = hist.pop(); if (!h || g.phase !== 'move') return; g.b = h[0]; g.turn = h[1]; fromCounts(); begin(); say('Move taken back.'); });
+  $('#new').addEventListener('click', menu);
+  window.addEventListener('keydown', function (e) { if (+e.key >= 1 && +e.key <= 6 && ov.hidden) tap(g.turn ? 13 - e.key : e.key - 1); });
+  g = { b: M.setup(), turn: 0, level: 1, phase: 'over' }; fromCounts(); TT.fit({ ratio: 100 / 38, tallRatio: 38 / 100, below: 130, max: 460, cb: size }); hud(); menu();
+  if (VT.preview) setTimeout(function () { T.cancel(); g = { b: [2, 6, 0, 1, 7, 3, 9, 5, 0, 6, 1, 2, 0, 6], turn: 0, level: 1, phase: 'move' }; fromCounts(); hud(); say('Pick one of your pits to sow.'); }, 60);
+  VT.ready();
+
+})();
+</script>
+</body>
+</html>

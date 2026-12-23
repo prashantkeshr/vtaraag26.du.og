@@ -2,8 +2,9 @@ import { categories, categoryName } from '../data/categories';
 import { collections } from '../data/collections';
 import { gamesInCategory, getGame, isPlayable, playableGames } from '../data/games';
 import { gameContent } from '../data/games/content';
+import { langs, localPages, otherNames, type LocalPage } from '../data/games/local';
 import type { Category, Collection, Game } from '../types/game';
-import { categoryUrl, collectionUrl, gameUrl } from './routes';
+import { categoryUrl, collectionUrl, gameUrl, localUrl } from './routes';
 
 /** Metadata builders shared by the runtime <head> manager and the static page generator. */
 export interface PageMeta {
@@ -15,10 +16,19 @@ export interface PageMeta {
   image?: string;
   /** Personal or unfinished pages: reachable, but kept out of search results. */
   noindex?: boolean;
+  /** Page language; English when absent. */
+  lang?: string;
+  dir?: 'ltr' | 'rtl';
+  locale?: string;
+  /** The same page in every language, itself included, for hreflang. */
+  alternates?: { lang: string; path: string }[];
 }
 
+/** hreflang values: Chinese pages are written in simplified characters. */
+export const hreflang = (lang: string) => (lang === 'zh' ? 'zh-Hans' : lang);
+
 export const SITE_TITLE = 'VOLTARA: Free Online Games, No Download or Sign-up';
-export const SITE_DESCRIPTION = `Play ${playableGames.length} free browser games: ludo, chess, solitaire, sudoku, snake, 2048-style puzzles and more. No download, no account, works on phone and desktop.`;
+export const SITE_DESCRIPTION = `Play ${playableGames.length} free browser games: carrom, ludo, 8 ball pool, chess, solitaire, mahjong, sudoku and more. No download, no account, works on phone and desktop.`;
 
 export const staticMeta = {
   home: { title: SITE_TITLE, description: SITE_DESCRIPTION, path: '/' },
@@ -28,6 +38,43 @@ export const staticMeta = {
   recent: { title: 'Recently Played | VOLTARA', description: 'Your recently played games on this device.', path: '/recent/', noindex: true },
   settings: { title: 'Settings | VOLTARA', description: 'Appearance, motion, gameplay and privacy settings.', path: '/settings/', noindex: true },
 } satisfies Record<string, PageMeta>;
+
+/** English and translated versions of a game page, or undefined when it has only one. */
+function gameAlternates(g: Game): PageMeta['alternates'] {
+  const list = localPages[g.slug];
+  return list && [{ lang: 'en', path: gameUrl(g.slug) }, ...list.map((l) => ({ lang: l.lang, path: localUrl(g.slug, l.lang) }))];
+}
+
+export function localMeta(g: Game, l: LocalPage): PageMeta {
+  return {
+    title: `${l.search} | VOLTARA`,
+    description: l.summary,
+    path: localUrl(g.slug, l.lang),
+    type: 'game',
+    image: g.thumbnail,
+    lang: hreflang(l.lang),
+    dir: langs[l.lang].dir,
+    locale: langs[l.lang].locale,
+    alternates: gameAlternates(g),
+  };
+}
+
+export function localJsonLd(g: Game, l: LocalPage, origin: string): Json[] {
+  const [game] = gameJsonLd(g, origin);
+  const { '@context': _context, ...entity } = game;
+  return [
+    {
+      '@context': 'https://schema.org',
+      '@type': 'WebPage',
+      name: l.search,
+      description: l.summary,
+      url: origin + localUrl(g.slug, l.lang),
+      inLanguage: hreflang(l.lang),
+      mainEntity: { ...entity, name: l.name, alternateName: g.title, description: l.intro },
+    },
+    breadcrumbs(origin, [['VOLTARA', '/'], [g.title, gameUrl(g.slug)], [l.name, localUrl(g.slug, l.lang)]]),
+  ];
+}
 
 export function gameMeta(g: Game): PageMeta {
   const c = gameContent[g.slug];
@@ -41,6 +88,7 @@ export function gameMeta(g: Game): PageMeta {
     path: gameUrl(g.slug),
     type: 'game',
     image: g.thumbnail,
+    alternates: gameAlternates(g),
   };
 }
 
@@ -106,6 +154,7 @@ export function gameJsonLd(g: Game, origin: string): Json[] {
       '@context': 'https://schema.org',
       '@type': ['VideoGame', 'WebApplication'],
       name: g.title,
+      ...(otherNames[g.slug] ? { alternateName: otherNames[g.slug].map(([n]) => n) } : {}),
       description: g.description,
       url: origin + gameUrl(g.slug),
       ...(g.thumbnail ? { image: `${origin}/${g.thumbnail}` } : {}),

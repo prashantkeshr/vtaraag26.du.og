@@ -5,9 +5,10 @@ import type { Plugin, ResolvedConfig } from 'vite';
 import { categoryName } from '../src/data/categories';
 import { games, isPlayable, playableGames } from '../src/data/games';
 import { gameContent } from '../src/data/games/content';
+import { langs, localPages, otherNames, type LocalPage } from '../src/data/games/local';
 import { relatedGames } from '../src/lib/recommend';
-import { categoryUrl, collectionUrl, gameUrl } from '../src/lib/routes';
-import { breadcrumbs, categories, categoryGames, categoryMeta, collectionGames, collectionMeta, collections, gameJsonLd, gameMeta, listJsonLd, siteJsonLd, staticMeta, type PageMeta } from '../src/lib/seo';
+import { categoryUrl, collectionUrl, gameUrl, localUrl } from '../src/lib/routes';
+import { hreflang, breadcrumbs, categories, categoryGames, categoryMeta, collectionGames, collectionMeta, collections, gameJsonLd, gameMeta, listJsonLd, localJsonLd, localMeta, siteJsonLd, staticMeta, type PageMeta } from '../src/lib/seo';
 import type { Game } from '../src/types/game';
 
 /**
@@ -42,6 +43,40 @@ interface Page extends PageMeta {
 const gameLinks = (list: Game[]) => `<ul>${list.map((g) => `<li><a href="${gameUrl(g.slug)}">${esc(g.title)}</a>: ${esc(g.tagline)}</li>`).join('')}</ul>`;
 const NAV = `<nav><a href="/">VOLTARA</a> <a href="/discover/">All games</a> ${categories.filter((c) => categoryGames(c).length).map((c) => `<a href="${categoryUrl(c.id)}">${esc(c.name)}</a>`).join(' ')}</nav>`;
 
+const hreflangLinks = (origin: string, list: NonNullable<PageMeta['alternates']>) =>
+  [...list.map((a) => [hreflang(a.lang), a.path]), ...list.filter((a) => a.lang === 'en').map((a) => ['x-default', a.path])]
+    .map(([lang, path]) => `<link rel="alternate" hreflang="${lang}" href="${origin}${path}" />`)
+    .join('\n    ');
+
+function langLinks(g: Game, current: string): string {
+  const list = localPages[g.slug];
+  if (!list) return '';
+  return `<ul>${[{ lang: 'en', label: 'English', path: gameUrl(g.slug) }, ...list.map((l) => ({ lang: l.lang as string, label: langs[l.lang].label, path: localUrl(g.slug, l.lang) }))]
+    .filter((l) => l.lang !== current)
+    .map((l) => `<li><a href="${l.path}" hreflang="${l.lang}" lang="${l.lang}">${esc(l.label)}</a></li>`)
+    .join('')}</ul>`;
+}
+
+function localBody(g: Game, l: LocalPage): string {
+  const t = langs[l.lang];
+  const li = (items: string[]) => items.map((x) => `<li>${esc(x)}</li>`).join('');
+  return [
+    `<article dir="${t.dir}"><h1>${esc(l.name)}</h1><p>${esc(l.summary)}</p>`,
+    g.thumbnail ? `<img src="/${g.thumbnail}" alt="${esc(l.name)}" width="800" height="500" />` : '',
+    `<p>${esc(l.intro)}</p><p>${esc(t.note)}</p>`,
+    `<h2>${esc(t.how)}</h2><ol>${li(l.how)}</ol><h2>${esc(t.tips)}</h2><ul>${li(l.tips)}</ul>`,
+    `<h2>${esc(t.faq)}</h2>${l.faq.map((f) => `<h3>${esc(f.q)}</h3><p>${esc(f.a)}</p>`).join('')}</article>`,
+    langLinks(g, l.lang),
+    `<h2>${esc(t.more)}</h2><ul>${sameLanguage(g, l.lang)}</ul>`,
+  ].join('');
+}
+
+/** Other games with a page in this language. */
+function sameLanguage(g: Game, lang: string): string {
+  const list = playableGames.flatMap((o) => (localPages[o.slug] ?? []).filter((l) => l.lang === lang && o.slug !== g.slug).map((l) => `<li><a href="${localUrl(o.slug, lang)}">${esc(l.name)}</a></li>`));
+  return list.length ? list.join('') : relatedGames(g, 4).map((o) => `<li><a href="${gameUrl(o.slug)}">${esc(o.title)}</a></li>`).join('');
+}
+
 function gameBody(g: Game): string {
   const c = gameContent[g.slug];
   const li = (items: string[]) => items.map((x) => `<li>${esc(x)}</li>`).join('');
@@ -50,6 +85,8 @@ function gameBody(g: Game): string {
     `<h1>${esc(g.title)}</h1><p>${esc(g.tagline)}</p>`,
     isPlayable(g) && g.thumbnail ? `<img src="/${g.thumbnail}" alt="${esc(g.title)} gameplay" width="800" height="500" />` : '',
     `<p>${esc(g.description)}</p>`,
+    otherNames[g.slug] ? `<p>Also known as ${otherNames[g.slug].map(([n, l]) => `${esc(n)} (${esc(l)})`).join(', ')}.</p>` : '',
+    langLinks(g, 'en'),
     g.instructions.length ? `<h2>How to play ${esc(g.title)}</h2><ol>${li(g.instructions)}</ol>` : '',
     g.keyBindings.length ? `<h2>Keyboard controls</h2><ul>${li(g.keyBindings.map((k) => `${k.keys}: ${k.action}`))}</ul>` : '',
     c ? `<h2>Tips</h2><ul>${li(c.tips)}</ul><h2>Questions</h2>${c.faq.map((f) => `<h3>${esc(f.q)}</h3><p>${esc(f.a)}</p>`).join('')}` : '',
@@ -92,6 +129,7 @@ function pages(origin: string): Page[] {
       };
     }),
     ...games.map((g): Page => ({ ...gameMeta(g), jsonLd: gameJsonLd(g, origin), body: gameBody(g) })),
+    ...playableGames.flatMap((g) => (localPages[g.slug] ?? []).map((l): Page => ({ ...localMeta(g, l), jsonLd: localJsonLd(g, l, origin), body: localBody(g, l) }))),
   ];
 }
 
@@ -118,6 +156,8 @@ export function staticPages(siteUrl: string, googleVerification: string): Plugin
         const head = [
           p.noindex ? '<meta name="robots" content="noindex, follow" />' : '<meta name="robots" content="index, follow, max-image-preview:large" />',
           url && !p.noindex ? `<link rel="canonical" href="${url}" />` : '',
+          url && p.alternates ? hreflangLinks(origin, p.alternates) : '',
+          p.locale ? `<meta property="og:locale" content="${p.locale}" />` : '',
           url ? `<meta property="og:url" content="${url}" />` : '',
           origin && p.image ? `<meta property="og:image" content="${origin}/${p.image}" />` : '',
           p.path === '/' && googleVerification ? `<meta name="google-site-verification" content="${esc(googleVerification)}" />` : '',
@@ -127,6 +167,7 @@ export function staticPages(siteUrl: string, googleVerification: string): Plugin
           .join('\n    ');
         const body = (NAV + p.body).replace(/(href|src)="\//g, `$1="${prefix}/`);
         return [
+          (h: string) => (p.lang ? h.replace('<html lang="en"', () => `<html lang="${p.lang}"`) : h),
           (h: string) => h.replace(/<title>.*?<\/title>/, () => `<title>${esc(p.title)}</title>`),
           meta(/(<meta name="description" content=")[^"]*/, p.description),
           meta(/(<meta property="og:title" content=")[^"]*/, p.title),

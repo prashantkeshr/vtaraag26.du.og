@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en" data-voltara-game data-vt-theme="felt">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Mahjong Solitaire — VOLTARA</title>
+<link rel="canonical" href="https://voltara.dhurta.com/games/mahjong-solitaire/" />
+<script src="../_shared/themes.js"></script>
+<link rel="stylesheet" href="../_shared/vt.css" />
+<link rel="stylesheet" href="../_shared/table.css" />
+<style>
+  #table { position: absolute; inset: 0; background: radial-gradient(85% 80% at 50% 42%, var(--cloth), var(--cloth2)); }
+  #table::before { content: ''; position: absolute; inset: 0; opacity: .1; background: radial-gradient(circle at 0 100%, transparent 30%, #fff 31% 33%, transparent 34% 46%, #fff 47% 49%, transparent 50%) 0 0 / 46px 23px; }
+  .mj { position: absolute; left: 0; top: 0; width: var(--tw); height: var(--th); padding: 0; border: 0; border-radius: calc(var(--tw) * .11); background: linear-gradient(150deg, #fffef9, #f6eedb); box-shadow: inset 0 0 0 1px #fff, 0 0 0 .6px #6b5a37, calc(var(--d) * .45) calc(var(--d) * .45) 0 #efe3c5, calc(var(--d) * .5) calc(var(--d) * .5) 0 .6px #8d7a50, calc(var(--d) * 1) calc(var(--d) * 1) 0 #178a5b, calc(var(--d) * 1.04) calc(var(--d) * 1.04) 0 .6px #0a4a30, calc(var(--d) * 1.9) calc(var(--d) * 1.9) calc(var(--d) * 1.1) rgba(0, 0, 0, .5); cursor: pointer; transition: opacity .28s, translate .28s, scale .28s; }
+  .mj svg { position: absolute; inset: 4% 5%; width: 90%; height: 92%; pointer-events: none; }
+  .mj.shut { cursor: default; } .mj.shut::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: #1c2a1f3d; }
+  .mj.sel { background: linear-gradient(150deg, #fff6b8, #ffd95a); translate: calc(var(--d) * -.5) calc(var(--d) * -.7); } .mj.hint { outline: 3px solid #ff5a36; outline-offset: -1px; } .mj:focus-visible { outline: 3px solid #1e6fff; outline-offset: -1px; }
+  .mj.gone { opacity: 0; scale: 1.25; pointer-events: none; } .mj.no { animation: no .25s; } @keyframes no { 25% { translate: -4px 0; } 75% { translate: 4px 0; } }
+</style>
+</head>
+<body>
+<div class="vt-app">
+  <div class="vt-hud">
+    <div class="vt-stat accent"><b>Tiles</b><span id="left">144</span></div>
+    <div class="vt-stat"><b>Moves</b><span id="mv">0</span></div>
+    <div class="vt-stat"><b>Time</b><span id="time">0:00</span></div>
+    <div class="vt-spacer"></div>
+    <button class="vt-btn vt-btn--sm" id="undo">Undo</button>
+    <button class="vt-btn vt-btn--sm" id="hint">Hint</button>
+    <button class="vt-btn vt-btn--sm" id="new">New</button>
+  </div>
+  <div class="vt-stage" id="stage">
+    <div id="table" role="group" aria-label="Mahjong tiles"></div>
+    <div class="vt-overlay" id="ov" hidden></div>
+  </div>
+</div>
+<script src="../_shared/vt.js"></script>
+<script src="../_shared/table.js"></script>
+<script src="rules.js"></script>
+<script>
+(function () {
+  var $ = VT.$, M = Mahjong, ov = $('#ov'), T = TT.timer(), table = $('#table');
+  var g = null, pos = [], el = [], sel = -1, hist = [], order = [];
+  // g: { name, on: [bool], faces: [[face, variant]], moves, secs, live }
+  var NUM = '一二三四五六七八九', WIND = ['東', '南', '西', '北'], CJK = 'font-family="\'Noto Serif SC\',\'Noto Serif CJK SC\',\'Songti SC\',\'SimSun\',\'MS Mincho\',serif" font-weight="700" text-anchor="middle"';
+  var NAMES = ['East wind', 'South wind', 'West wind', 'North wind', 'Red dragon', 'Green dragon', 'White dragon'], FL = ['Plum', 'Orchid', 'Chrysanthemum', 'Bamboo flower'], SE = ['Spring', 'Summer', 'Autumn', 'Winter'];
+  function title(f, v) { return f < 9 ? f + 1 + ' of dots' : f < 18 ? f - 8 + ' of bamboo' : f < 27 ? f - 17 + ' of characters' : f < 34 ? NAMES[f - 27] : f === 34 ? 'Flower, ' + FL[v] : 'Season, ' + SE[v]; }
+  var B = '#1f55a5', G = '#13804a', R = '#c9252c';
+  function dot(x, y, r, c) { var h = '<circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="' + c + '"/><circle cx="' + x + '" cy="' + y + '" r="' + r * 0.72 + '" fill="none" stroke="#fff" stroke-width="' + r * 0.14 + '"/>'; for (var i = 0; i < 6; i++) h += '<circle cx="' + (x + Math.cos(i * 1.047) * r * 0.42).toFixed(1) + '" cy="' + (y + Math.sin(i * 1.047) * r * 0.42).toFixed(1) + '" r="' + r * 0.13 + '" fill="#fff"/>'; return h + '<circle cx="' + x + '" cy="' + y + '" r="' + r * 0.16 + '" fill="#fff"/>'; }
+  function stick(x, y, c, h, rot) { h = h || 20; return '<g transform="translate(' + x + ' ' + y + ') rotate(' + (rot || 0) + ')"><rect x="-3.6" y="' + -h / 2 + '" width="7.2" height="' + h + '" rx="3" fill="' + c + '"/><path d="M-4.6 0H4.6M-4 ' + (-h / 2 + 1) + 'H4M-4 ' + (h / 2 - 1) + 'H4" stroke="' + c + '" stroke-width="2.6" stroke-linecap="round"/><path d="M-.8 ' + (-h / 2 + 3.5) + 'V-3M-.8 3V' + (h / 2 - 3.5) + '" stroke="#fff" stroke-opacity=".75" stroke-width="1.5"/></g>'; }
+  var DOT = [[[30, 40, 21, R]], [[30, 21, 13, G], [30, 59, 13, B]], [[14, 17, 10, B], [30, 40, 10, R], [46, 63, 10, G]], [[17, 21, 11, B], [43, 21, 11, G], [17, 59, 11, G], [43, 59, 11, B]], [[14, 17, 9.5, B], [46, 17, 9.5, G], [30, 40, 9.5, R], [14, 63, 9.5, G], [46, 63, 9.5, B]], [[18, 15, 9.5, G], [42, 15, 9.5, G], [18, 41, 9.5, R], [42, 41, 9.5, R], [18, 65, 9.5, R], [42, 65, 9.5, R]], [[12, 12, 7.5, G], [30, 20, 7.5, G], [48, 28, 7.5, G], [18, 47, 8, R], [42, 47, 8, R], [18, 67, 8, R], [42, 67, 8, R]], [[18, 11, 8, B], [42, 11, 8, B], [18, 30, 8, B], [42, 30, 8, B], [18, 49, 8, B], [42, 49, 8, B], [18, 68, 8, B], [42, 68, 8, B]], [[11, 14, 8, G], [30, 14, 8, G], [49, 14, 8, G], [11, 40, 8, R], [30, 40, 8, R], [49, 40, 8, R], [11, 66, 8, B], [30, 66, 8, B], [49, 66, 8, B]]];
+  var BAM = [null, [[30, 22, G, 28], [30, 58, B, 28]], [[30, 22, B, 28], [16, 58, G, 28], [44, 58, G, 28]], [[17, 22, B, 28], [43, 22, G, 28], [17, 58, G, 28], [43, 58, B, 28]], [[13, 22, G, 28], [47, 22, B, 28], [30, 40, R, 28], [13, 58, B, 28], [47, 58, G, 28]], [[12, 22, G, 28], [30, 22, G, 28], [48, 22, G, 28], [12, 58, B, 28], [30, 58, B, 28], [48, 58, B, 28]], [[30, 13, R, 20], [12, 40, G, 20], [30, 40, B, 20], [48, 40, G, 20], [12, 66, G, 20], [30, 66, B, 20], [48, 66, G, 20]], [[10, 22, G, 27], [50, 22, G, 27], [22, 21, G, 27, 28], [38, 21, G, 27, -28], [10, 58, B, 27], [50, 58, B, 27], [22, 59, B, 27, -28], [38, 59, B, 27, 28]], [[12, 14, R, 20], [30, 14, B, 20], [48, 14, G, 20], [12, 40, R, 20], [30, 40, B, 20], [48, 40, G, 20], [12, 66, R, 20], [30, 66, B, 20], [48, 66, G, 20]]];
+  function bloom(c, d, n) { var h = '<path d="M30 74C28 60 34 50 30 38" stroke="' + G + '" stroke-width="3" fill="none"/><path d="M30 62C18 62 14 54 13 50C24 50 29 54 30 62ZM31 56C42 55 46 48 47 44C37 44 32 49 31 56Z" fill="' + G + '"/>'; for (var i = 0; i < n; i++) h += '<ellipse cx="30" cy="' + (n > 6 ? 17 : 18) + '" rx="' + (n > 6 ? 3.6 : 7) + '" ry="10" fill="' + c + '" stroke="' + d + '" transform="rotate(' + i * 360 / n + ' 30 28)"/>'; return h + '<circle cx="30" cy="28" r="4.5" fill="#f5b81c" stroke="#a86400"/>'; }
+  var ART = [function () { return bloom('#f59ab5', '#b3265a', 5); }, function () { return bloom('#b58bea', '#5b2c9e', 6); }, function () { return bloom('#ffcf3f', '#b86f00', 13); }, function () { return stick(20, 40, G, 58) + stick(40, 46, G, 46) + '<path d="M22 26C34 20 40 22 46 14C36 10 26 14 22 26ZM38 34C28 30 22 34 14 28" fill="' + G + '" stroke="' + G + '"/>'; }];
+  var SKY = [function () { return '<path d="M30 70V34" stroke="' + G + '" stroke-width="3.5"/><path d="M30 44C14 44 9 30 10 20C24 20 30 30 30 44ZM30 38C44 38 50 26 49 16C36 16 30 25 30 38Z" fill="#4db35f" stroke="' + G + '"/>'; }, function () { var h = '<circle cx="30" cy="36" r="12" fill="#f7a81b" stroke="#c0600a" stroke-width="2"/>'; for (var i = 0; i < 12; i++) h += '<path d="M30 18V10" stroke="#e0701a" stroke-width="3.4" stroke-linecap="round" transform="rotate(' + i * 30 + ' 30 36)"/>'; return h; }, function () { return '<path d="M30 68V52M30 54C12 58 8 46 14 42C6 36 12 26 20 30C18 18 26 12 30 8C34 12 42 18 40 30C48 26 54 36 46 42C52 46 48 58 30 54Z" fill="#e2622a" stroke="#93310c" stroke-width="2"/><path d="M30 54V22M30 42L20 36M30 42L40 36" stroke="#93310c" stroke-width="1.6" fill="none"/>'; }, function () { var h = ''; for (var i = 0; i < 6; i++) h += '<path d="M30 36V12M30 20L23 14M30 20L37 14" stroke="#2f82c9" stroke-width="3" stroke-linecap="round" fill="none" transform="rotate(' + i * 60 + ' 30 36)"/>'; return h; }];
+  var memo = {};
+  function face(f, v) {
+    var k = f + ':' + v, h = ''; if (memo[k]) return memo[k];
+    function idx(t, c) { return '<text x="2" y="11" font-family="Arial" font-weight="700" font-size="11.5" fill="' + (c || '#555') + '">' + t + '</text>'; }
+    if (f < 9) DOT[f].forEach(function (d) { h += dot.apply(null, d); });
+    else if (f === 9) h = '<path d="M16 66C30 70 42 60 44 46C46 32 40 22 32 21C22 20 18 28 20 36C22 46 12 52 16 66Z" fill="#1c9a68" stroke="#0a5234" stroke-width="2"/><path d="M22 40C34 40 42 48 38 60C30 60 22 52 22 40Z" fill="#d8332c"/><path d="M18 64C10 70 8 74 8 78M22 67C18 72 17 75 18 79M28 67V79" stroke="#1f55a5" stroke-width="3" stroke-linecap="round" fill="none"/><circle cx="29" cy="28" r="2.6" fill="#fff"/><circle cx="29.6" cy="28" r="1.3"/><path d="M21 28L11 31L20 34Z" fill="#f2a71b" stroke="#a86400"/><path d="M34 21C36 12 42 10 46 9M31 20C31 12 34 8 38 5" stroke="#d8332c" stroke-width="2.6" fill="none" stroke-linecap="round"/>' + idx(1);
+    else if (f < 18) BAM[f - 9].forEach(function (d) { h += stick.apply(null, d); });
+    else if (f < 27) h = '<text x="31" y="36" font-size="33" fill="#15151a" ' + CJK + '>' + NUM[f - 18] + '</text><text x="30" y="73" font-size="35" fill="' + R + '" ' + CJK + '>萬</text>' + idx(f - 17);
+    else if (f < 31) h = '<text x="30" y="60" font-size="48" fill="#16315e" ' + CJK + '>' + WIND[f - 27] + '</text>' + idx('ESWN'[f - 27]);
+    else if (f === 31) h = '<text x="30" y="60" font-size="50" fill="' + R + '" ' + CJK + '>中</text>'; else if (f === 32) h = '<text x="30" y="60" font-size="48" fill="' + G + '" ' + CJK + '>發</text>';
+    else if (f === 33) h = '<rect x="9" y="12" width="42" height="56" rx="4" fill="none" stroke="' + B + '" stroke-width="5"/><rect x="16" y="19" width="28" height="42" rx="2" fill="none" stroke="' + B + '" stroke-width="2"/>';
+    else h = (f === 34 ? ART : SKY)[v]() + '<text x="51" y="76" font-size="15" fill="' + (f === 34 ? R : B) + '" ' + CJK + '>' + (f === 34 ? '梅蘭菊竹' : '春夏秋冬')[v] + '</text>' + idx(f === 34 ? 'F' : 'S', f === 34 ? R : B);
+    return (memo[k] = '<svg viewBox="0 0 60 80" aria-hidden="true">' + h + '</svg>');
+  }
+
+  function build() {
+    pos = M.LAYOUTS[g.name](); el.forEach(function (e) { e.remove(); }); sel = -1; hist = [];
+    order = pos.map(function (_, i) { return i; }).sort(function (a, b) { return pos[a][2] - pos[b][2] || pos[a][0] + pos[a][1] - pos[b][0] - pos[b][1]; });
+    el = []; order.forEach(function (i, z) { var e = document.createElement('button'); e.className = 'mj'; e.style.zIndex = z + 1; e.addEventListener('click', function () { tap(i); }); table.appendChild(e); el[i] = e; });
+    skin(); fit(); draw();
+  }
+  function skin() { el.forEach(function (e, i) { e.innerHTML = g.faces[i] ? face(g.faces[i][0], g.faces[i][1]) : ''; }); }
+  function fit() {
+    if (!g) return; var W = table.clientWidth, H = table.clientHeight, x1 = 0, y1 = 0, z1 = 0; pos.forEach(function (p) { x1 = Math.max(x1, p[0] + 2); y1 = Math.max(y1, p[1] + 2); z1 = Math.max(z1, p[2]); });
+    var tw = Math.min((W - 18) / (x1 / 2 + 0.3), (H - 22) / (y1 / 2 * 1.32 + 0.3), 84), th = tw * 1.32, d = tw * 0.13, ox = (W - x1 / 2 * tw) / 2 + d * (z1 > 2 ? 1 : 0.4), oy = (H - y1 / 2 * th) / 2 + d * 0.6;
+    table.style.setProperty('--tw', tw - 1 + 'px'); table.style.setProperty('--th', th - 1 + 'px'); table.style.setProperty('--d', d + 'px');
+    pos.forEach(function (p, i) { el[i].style.left = ox + p[0] / 2 * tw - p[2] * d + 'px'; el[i].style.top = oy + p[1] / 2 * th - p[2] * d + 'px'; });
+  }
+  function clock(s) { return (s / 60 | 0) + ':' + ('0' + s % 60).slice(-2); }
+  function left() { return g.on.filter(Boolean).length; }
+  function draw() {
+    el.forEach(function (e, i) { var f = g.on[i] && M.free(pos, g.on, i); e.classList.toggle('gone', !g.on[i]); e.classList.toggle('shut', g.on[i] && !f); e.classList.toggle('sel', i === sel); e.classList.remove('hint'); e.disabled = !g.on[i]; e.tabIndex = f ? 0 : -1; e.setAttribute('aria-label', title(g.faces[i][0], g.faces[i][1]) + (f ? '' : ', blocked')); });
+    $('#left').textContent = left(); $('#mv').textContent = M.moves(pos, g.on, g.faces).length; $('#time').textContent = clock(g.secs); $('#undo').disabled = !hist.length;
+  }
+  function save() { TT.save({ name: g.name, on: g.on, faces: g.faces, secs: g.secs }); }
+  function tap(i) {
+    if (!ov.hidden || !g.live || !g.on[i]) return;
+    if (!M.free(pos, g.on, i)) { el[i].classList.remove('no'); void el[i].offsetWidth; el[i].classList.add('no'); return VT.beep(150, 0.06, 'triangle', 0.06); }
+    if (sel === i) sel = -1; else if (sel >= 0 && M.match(g.faces[sel], g.faces[i])) { hist.push([sel, i]); g.on[sel] = g.on[i] = false; sel = -1; VT.beep(620, 0.07, 'triangle', 0.09); setTimeout(function () { VT.beep(830, 0.1, 'triangle', 0.08); }, 70); draw(); save(); return check(); } else { sel = i; VT.beep(440, 0.04, 'triangle', 0.07); }
+    draw();
+  }
+  function check() {
+    if (!left()) { g.live = false; TT.save(null); TT.win(); TT.confetti(); TT.fanfare(); var r = VT.submit(g.secs, { key: 'time-' + g.name, lowerIsBetter: true }); return T.wait(500, function () { VT.overlay(ov, { eyebrow: 'Board cleared', title: 'You win!', stats: [['Time', clock(g.secs)], ['Best time', clock(r.best), true]], button: 'Play again', onAction: function () { VT.hide(ov); start(g.name); }, secondary: { label: 'Change layout', onAction: menu } }); }); }
+    if (!M.moves(pos, g.on, g.faces).length) T.wait(500, stuck);
+  }
+  /** Re-deals the faces still in play so the board can be finished; if the shape itself is locked, only undo helps. */
+  function stuck() {
+    var o = []; if (mix(true)) o.push({ label: 'Shuffle tiles', onAction: function () { mix(false); } }); if (hist.length) o.push({ label: 'Undo last pair', onAction: undo }); o.push({ label: 'New board', onAction: menu });
+    VT.menu(ov, { eyebrow: left() + ' tiles left', title: 'No pairs left', sub: 'No two matching tiles are free. Pick a way to carry on.', options: o });
+  }
+  function mix(test) {
+    var by = {}, prs = []; g.on.forEach(function (on, i) { if (on) (by[g.faces[i][0]] = by[g.faces[i][0]] || []).push(g.faces[i]); }); Object.keys(by).forEach(function (k) { for (var i = 0; i < by[k].length; i += 2) prs.push([by[k][i], by[k][i + 1]]); });
+    var f = M.fill(pos, g.on, prs); if (test || !f) return !!f; f.faces.forEach(function (x, i) { if (x) g.faces[i] = x; }); hist = []; sel = -1; skin(); draw(); save(); return true;
+  }
+  function undo() { var h = hist.pop(); if (!h) return; g.on[h[0]] = g.on[h[1]] = true; sel = -1; draw(); save(); }
+  function start(name) { T.cancel(); var p = M.LAYOUTS[name](), on = p.map(function () { return true; }); g = { name: name, on: on, faces: M.fill(p, on, M.pairs()).faces, secs: 0, live: true }; build(); save(); }
+  function menu() {
+    T.cancel(); var x = TT.load(), L = { turtle: 'Turtle', tower: 'Tower', bridge: 'Bridge' }, ks = table.clientWidth < table.clientHeight ? ['tower', 'turtle', 'bridge'] : ['turtle', 'bridge', 'tower'], o = ks.map(function (k) { return { label: L[k], onAction: function () { start(k); } }; });
+    if (x && x.on && M.LAYOUTS[x.name]) o.unshift({ label: 'Resume game', onAction: function () { g = x; g.live = true; build(); check(); } });
+    VT.menu(ov, { eyebrow: 'Every board can be solved', title: 'Mahjong Solitaire', sub: 'Tap two matching tiles to clear them. A tile is free when nothing lies on top and its left or right side is open. Any flower matches any flower, any season any season.', options: o });
+  }
+  setInterval(function () { if (g.live && ov.hidden && !document.hidden) { g.secs++; $('#time').textContent = clock(g.secs); if (g.secs % 5 === 0) save(); } }, 1000);
+  $('#hint').addEventListener('click', function () { if (!g.live) return; var m = M.moves(pos, g.on, g.faces)[0]; draw(); if (m) m.forEach(function (i) { el[i].classList.add('hint'); }); });
+  $('#undo').addEventListener('click', undo); $('#new').addEventListener('click', menu); new ResizeObserver(fit).observe(table);
+  (function () { var p = M.LAYOUTS.turtle(), on = p.map(function () { return true; }); g = { name: 'turtle', on: on, faces: M.fill(p, on, M.pairs()).faces, secs: 0, live: false }; build(); })(); menu();
+  if (VT.preview) setTimeout(function () { T.cancel(); start('turtle'); g.secs = 73; sel = M.moves(pos, g.on, g.faces)[0][0]; draw(); }, 60);
+  VT.ready();
+
+})();
+</script>
+</body>
+</html>

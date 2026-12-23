@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en" data-voltara-game data-vt-theme="candy">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Snakes and Ladders — VOLTARA</title>
+<link rel="canonical" href="https://voltara.dhurta.com/games/snakes-and-ladders/" />
+<script src="../_shared/themes.js"></script>
+<link rel="stylesheet" href="../_shared/vt.css" />
+<link rel="stylesheet" href="../_shared/table.css" />
+<style>
+  .board { padding: 2.4%; border-radius: 4.5%; background: linear-gradient(145deg, #ffd873, #e39a1e 45%, #f6bf4b 70%, #b86f0c); box-shadow: 0 18px 40px rgba(0, 0, 0, .35), inset 0 2px 2px #fff8, inset 0 -3px 6px #0005; }
+  #svg { display: block; width: 100%; height: 100%; border-radius: 2.4%; overflow: visible; }
+  .tok { transition: transform var(--ms, 170ms) cubic-bezier(.4, 0, .3, 1); } .tok.free { transition: none; }
+  .tok .sc { transition: transform .15s; } .tok.hop .up { animation: hop var(--ms, 170ms) ease-in-out; }
+  @keyframes hop { 45% { transform: translateY(-34px); } }
+  .tok.on .halo { opacity: .9; animation: halo 1.1s ease-in-out infinite; } .halo { opacity: 0; } @keyframes halo { 50% { transform: scale(1.25); opacity: .3; } }
+  .die { --s: 62px; } .tall .die { --s: 46px; } .tall .box { grid-template-columns: auto 1fr; } .tall .msg { text-align: left; }
+</style>
+</head>
+<body>
+<div class="vt-app">
+  <div class="vt-hud">
+    <div class="vt-stat accent"><b>Turn</b><span id="turn">Red</span></div>
+    <div class="vt-stat"><b>Rolls</b><span id="rolls">0</span></div>
+    <div class="vt-stat"><b>Wins</b><span id="wins">0</span></div>
+    <div class="vt-spacer"></div>
+    <button class="vt-btn vt-btn--sm" id="new">New</button>
+  </div>
+  <div class="vt-stage" id="stage">
+    <div class="vt-center"><div class="play" id="play">
+      <div class="board"><svg id="svg" viewBox="0 0 1000 1000" role="img" aria-label="Snakes and ladders board, squares 1 to 100"></svg></div>
+      <div class="panel">
+        <div class="seats" id="seats"></div>
+        <div class="box" id="box"><button class="roll" id="dice" aria-label="Roll the dice"></button><div class="msg" id="msg" role="status"></div></div>
+      </div>
+    </div></div>
+    <div class="vt-overlay" id="ov" hidden></div>
+  </div>
+</div>
+<script src="../_shared/vt.js"></script>
+<script src="../_shared/table.js"></script>
+<script src="rules.js"></script>
+<script>
+(function () {
+  var $ = VT.$, G = Snakes, ov = $('#ov'), T = TT.timer(), svg = $('#svg');
+  var NAME = ['Red', 'Green', 'Yellow', 'Blue'], CLS = ['c-red', 'c-green', 'c-yellow', 'c-blue'], HEX = [['#ff7b74', '#e5383b', '#9d1420'], ['#5fd48c', '#1fa055', '#0b5c2f'], ['#ffd95e', '#f2b10c', '#a56c00'], ['#6eb0ff', '#2476e0', '#0d418c']];
+  var SKIN = [['#43c26b', '#0f6b34', '#ffe36b'], ['#ff8a4c', '#b63a0c', '#ffe9a8'], ['#a874f0', '#53249a', '#f7c6ff'], ['#ff6f91', '#a31545', '#ffe0e8'], ['#35c4d8', '#0b6577', '#e3fbff'], ['#f2c12e', '#9a6200', '#7a2c00'], ['#5e8bff', '#1c3fa8', '#dce6ff'], ['#8bc34a', '#3f6b12', '#fff59d'], ['#ef5350', '#8e1512', '#ffd54f']];
+  var s = null, el = [], die = TT.die($('#dice')), paths = {};
+  function mid(n) { var c = G.cell(n); return [c[0] * 100 + 50, c[1] * 100 + 50]; }
+
+  /* ── Board ─────────────────────────────────────────────── */
+  function ladder(a, b) {
+    var p = mid(a), q = mid(b), dx = q[0] - p[0], dy = q[1] - p[1], l = Math.hypot(dx, dy), n = Math.round(l / 42), h = '', nx = -dy / l * 19, ny = dx / l * 19, i;
+    function rail(k, o) { return '<path d="M' + (p[0] + nx * k + o) + ' ' + (p[1] + ny * k + o) + 'L' + (q[0] + nx * k + o) + ' ' + (q[1] + ny * k + o) + '"/>'; }
+    h += '<g stroke="#0004" stroke-width="11" stroke-linecap="round">' + rail(1, 7) + rail(-1, 7) + '</g><g stroke="#7a4313" stroke-width="10" stroke-linecap="round">';
+    for (i = 1; i < n; i++) { var x = p[0] + dx * i / n, y = p[1] + dy * i / n; h += '<path d="M' + (x + nx) + ' ' + (y + ny) + 'L' + (x - nx) + ' ' + (y - ny) + '"/>'; }
+    h += '</g><g stroke="#f0b765" stroke-width="5" stroke-linecap="round">';
+    for (i = 1; i < n; i++) { x = p[0] + dx * i / n; y = p[1] + dy * i / n; h += '<path d="M' + (x + nx) + ' ' + (y + ny - 1.5) + 'L' + (x - nx) + ' ' + (y - ny - 1.5) + '"/>'; }
+    return h + '</g><g stroke="#8a4c16" stroke-width="13" stroke-linecap="round">' + rail(1, 0) + rail(-1, 0) + '</g><g stroke="#d98f3a" stroke-width="7" stroke-linecap="round">' + rail(1, -1) + rail(-1, -1) + '</g><g stroke="#ffd999" stroke-width="2" stroke-linecap="round">' + rail(1, -2.5) + rail(-1, -2.5) + '</g>';
+  }
+  /** Points along a snake's spine from head to tail. */
+  function spine(a, b, flip) {
+    var p = mid(a), q = mid(b), dx = q[0] - p[0], dy = q[1] - p[1], l = Math.hypot(dx, dy), out = [], waves = Math.max(1, Math.round(l / 230)), amp = Math.min(44, l * 0.13) * flip;
+    for (var i = 0; i <= 90; i++) { var t = i / 90, o = Math.sin(t * Math.PI * 2 * waves * 0.75 + 0.2) * amp * Math.min(1, t * 5) * (1 - t * 0.45); out.push([VT.clamp(p[0] + dx * t - dy / l * o, 14, 986), VT.clamp(p[1] + dy * t + dx / l * o, 14, 986)]); }
+    return out;
+  }
+  function snake(a, b, i) {
+    var sp = paths[a] = spine(a, b, i % 2 ? 1 : -1), c = SKIN[i % SKIN.length], L = [], R = [], h = '', k;
+    function wd(t) { return t < 0.06 ? 15 + t * 60 : 18.5 * Math.pow(1 - (t - 0.06) / 0.94, 0.55) + 2; }
+    var nrm = sp.map(function (p, j) { var u = sp[Math.max(0, j - 1)], v = sp[Math.min(90, j + 1)], x = v[0] - u[0], y = v[1] - u[1], d = Math.hypot(x, y) || 1; return [-y / d, x / d]; });
+    function body(g) { L = []; R = []; sp.forEach(function (p, j) { var w = wd(j / 90) * g; L.push((p[0] + nrm[j][0] * w).toFixed(1) + ' ' + (p[1] + nrm[j][1] * w).toFixed(1)); R.unshift((p[0] - nrm[j][0] * w).toFixed(1) + ' ' + (p[1] - nrm[j][1] * w).toFixed(1)); }); return 'M' + L.concat(R).join('L') + 'Z'; }
+    h += '<path d="' + body(1) + '" fill="#0005" transform="translate(8 11)" filter="url(#soft)"/><path d="' + body(1) + '" fill="' + c[1] + '" stroke="' + c[1] + '" stroke-width="3" stroke-linejoin="round"/><path d="' + body(0.8) + '" fill="' + c[0] + '"/>';
+    for (k = 9; k < 84; k += 5) { var w = wd(k / 90) * 0.62, p = sp[k], n = nrm[k], tx = n[1] * w * 0.8, ty = -n[0] * w * 0.8; h += '<path d="M' + [p[0] + n[0] * w, p[1] + n[1] * w].join(' ') + 'L' + [p[0] + tx, p[1] + ty].join(' ') + 'L' + [p[0] - n[0] * w, p[1] - n[1] * w].join(' ') + 'L' + [p[0] - tx, p[1] - ty].join(' ') + 'Z" fill="' + (k % 2 ? c[2] : c[1]) + '" fill-opacity=".85"/>'; }
+    h += '<path d="M' + sp.slice(4, 80).map(function (p, j) { var w = wd((j + 4) / 90) * 0.5; return (p[0] - 0.55 * w).toFixed(1) + ' ' + (p[1] - 0.8 * w).toFixed(1); }).join('L') + '" fill="none" stroke="#fff" stroke-opacity=".38" stroke-width="3.5" stroke-linecap="round"/>';
+    var A = Math.atan2(sp[0][1] - sp[4][1], sp[0][0] - sp[4][0]) * 180 / Math.PI;
+    return h + '<g transform="translate(' + sp[0][0] + ' ' + sp[0][1] + ') rotate(' + A + ')"><path d="M22 0H38M38 0l9-6M38 0l9 6" stroke="#e01e37" stroke-width="3.2" stroke-linecap="round" fill="none"/><path d="M-20 -17C-4 -27 24 -19 27 -6Q29 0 27 6C24 19 -4 27 -20 17Z" fill="' + c[0] + '" stroke="' + c[1] + '" stroke-width="3.5"/><path d="M-14 -8C-4 -4 -4 4 -14 8" fill="none" stroke="' + c[2] + '" stroke-width="4"/><g><circle cx="7" cy="-12" r="7.6" fill="#fff" stroke="' + c[1] + '" stroke-width="1.5"/><circle cx="7" cy="12" r="7.6" fill="#fff" stroke="' + c[1] + '" stroke-width="1.5"/><circle cx="9.5" cy="-12" r="3.8" fill="#14100c"/><circle cx="9.5" cy="12" r="3.8" fill="#14100c"/><circle cx="11" cy="-13.4" r="1.2" fill="#fff"/><circle cx="11" cy="10.6" r="1.2" fill="#fff"/></g><circle cx="22" cy="-3.5" r="1.3" fill="' + c[1] + '"/><circle cx="22" cy="3.5" r="1.3" fill="' + c[1] + '"/></g>';
+  }
+  function drawBoard() {
+    var h = '<defs><filter id="soft"><feGaussianBlur stdDeviation="4"/></filter><linearGradient id="gl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".07"/></linearGradient>';
+    HEX.forEach(function (c, p) { h += '<radialGradient id="b' + p + '" cx=".34" cy=".26" r=".85"><stop offset="0" stop-color="#fff"/><stop offset=".2" stop-color="' + c[0] + '"/><stop offset=".6" stop-color="' + c[1] + '"/><stop offset="1" stop-color="' + c[2] + '"/></radialGradient><linearGradient id="k' + p + '" x1="0" x2="1"><stop offset="0" stop-color="' + c[1] + '"/><stop offset=".32" stop-color="' + c[0] + '"/><stop offset="1" stop-color="' + c[2] + '"/></linearGradient>'; });
+    h += '<clipPath id="cp"><rect width="1000" height="1000" rx="22"/></clipPath></defs><g clip-path="url(#cp)">';
+    var C = ['#ffe9b8', '#ffc9b5', '#c7ecd2', '#c4e2fb', '#e3d2fa'];
+    for (var n = 1; n < 101; n++) { var c = G.cell(n), x = c[0] * 100, y = c[1] * 100; h += '<rect x="' + x + '" y="' + y + '" width="100" height="100" fill="' + (n === 100 ? '#ffd23f' : C[(n * 2 + c[1]) % 5]) + '"/><rect x="' + (x + 3) + '" y="' + (y + 3) + '" width="94" height="94" rx="10" fill="url(#gl)" stroke="#fff" stroke-opacity=".75" stroke-width="2.5"/><text x="' + (x + 11) + '" y="' + (y + 29) + '" font-family="Space Grotesk,sans-serif" font-size="22" font-weight="700" fill="#5b3a29" fill-opacity=".85">' + n + '</text>'; }
+    // Finish: a trophy cup
+    h += '<g transform="translate(56 58)"><path d="M-20 -24H20C20 -2 12 8 0 10C-12 8 -20 -2 -20 -24Z" fill="#fff6d0" stroke="#a86400" stroke-width="3.5"/><path d="M-20 -18C-34 -18 -30 0 -15 -1M20 -18C34 -18 30 0 15 -1" fill="none" stroke="#a86400" stroke-width="3.5"/><path d="M-4 10H4V20H14V27H-14V20H-4Z" fill="#a86400"/></g></g>';
+    Object.keys(G.LADDER).forEach(function (a) { h += ladder(+a, G.LADDER[a]); });
+    Object.keys(G.SNAKE).forEach(function (a, i) { h += snake(+a, G.SNAKE[a], i); });
+    svg.innerHTML = h + '<g id="toks"></g>';
+  }
+  function makeTokens() {
+    var box = $('#toks'); box.innerHTML = '';
+    el = s.at.map(function (a, p) {
+      if (a === null) return null; var g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.setAttribute('class', 'tok');
+      g.innerHTML = '<g class="sc"><circle class="halo" r="38" fill="#fff" fill-opacity=".6" stroke="' + HEX[p][2] + '" stroke-width="5"/><ellipse cy="24" rx="29" ry="12" fill="#000" fill-opacity=".32"/><g class="up"><g transform="scale(2)"><ellipse cy="9" rx="13.5" ry="6.5" fill="' + HEX[p][2] + '"/><ellipse cy="6.6" rx="13.5" ry="6.5" fill="url(#k' + p + ')" stroke="#fff" stroke-width="1.3"/><path d="M-9.5 5.5C-6 2 -5 -5 -4.4 -11H4.4C5 -5 6 2 9.5 5.5C6 9 -6 9 -9.5 5.5Z" fill="url(#k' + p + ')"/><ellipse cy="-9" rx="6.6" ry="2.6" fill="' + HEX[p][2] + '"/><circle cy="-16.5" r="9.6" fill="url(#b' + p + ')" stroke="#fff" stroke-width="1.3"/></g></g></g>';
+      box.appendChild(g); return g;
+    });
+  }
+  function place() {
+    var at = {}; s.at.forEach(function (a, p) { if (a !== null) (at[a] = at[a] || []).push(p); });
+    var order = [];
+    Object.keys(at).forEach(function (n) { at[n].forEach(function (p, j) { var c = +n ? mid(+n) : [50, 1000], m = at[n].length, x = c[0] + (m > 1 ? (j % 2 ? 22 : -22) : 0), y = c[1] + 8 + (m > 2 ? (j > 1 ? 18 : -14) : 0); if (!+n) { x = 60 + p * 62; y = 968; } put(p, x, y); el[p].firstChild.style.transform = 'scale(' + (m > 1 && +n ? 0.68 : +n ? 0.92 : 0.72) + ')'; order.push([y, el[p]]); }); });
+    order.sort(function (a, b) { return a[0] - b[0]; }).forEach(function (o) { $('#toks').appendChild(o[1]); });
+  }
+  function put(p, x, y) { el[p].style.transform = 'translate(' + x + 'px,' + y + 'px)'; }
+
+  /* ── Turns ─────────────────────────────────────────────── */
+  function who(p) { return s.names[p]; } function say(t) { $('#msg').textContent = t; }
+  function hud() {
+    $('#turn').textContent = NAME[s.turn]; $('#rolls').textContent = s.rolls; $('#wins').textContent = VT.getBest('wins') || 0;
+    TT.seats(s.at.map(function (a, p) { return a === null ? null : { name: who(p), cls: CLS[p], on: p === s.turn && s.phase !== 'over', tag: a, sub: a ? 100 - a + ' to go' : 'At the start' }; }).filter(Boolean));
+    $('#box').className = 'box ' + CLS[s.turn]; $('#dice').disabled = !(s.phase === 'roll' && !s.ai[s.turn]);
+    el.forEach(function (e, p) { if (e) e.classList.toggle('on', p === s.turn && s.phase === 'roll'); });
+  }
+  function begin() { s.phase = 'roll'; TT.save(s); hud(); if (s.ai[s.turn]) { say(who(s.turn) + ' to roll'); T.wait(550, roll); } else say(who(s.turn) === 'You' ? 'Your turn. Tap the dice.' : who(s.turn) + ', tap the dice.'); }
+  function roll() {
+    if (s.phase !== 'roll') return; s.phase = 'busy'; s.rolls++; var n = VT.randInt(1, 6); hud(); say('Rolling…'); die.set(n, true); TT.rattle();
+    T.wait(820, function () { go(n); });
+  }
+  function go(n) {
+    var p = s.turn, m = G.move(s.at[p], n), i = 0;
+    if (!m.path.length) { say(who(p) + ' rolled ' + n + ', but needs exactly ' + (100 - s.at[p]) + '.'); return T.wait(1200, next); }
+    say(who(p) + ' rolled ' + n);
+    (function step() {
+      if (i === m.path.length) return T.wait(180, land);
+      s.at[p] = m.path[i++]; el[p].style.setProperty('--ms', '170ms'); el[p].classList.remove('hop'); void el[p].getBoundingClientRect(); el[p].classList.add('hop'); place(); VT.beep(420 + i * 25, 0.035, 'triangle', 0.06); T.wait(200, step);
+    })();
+    function land() {
+      el[p].classList.remove('hop');
+      if (!m.jump) return after();
+      var from = s.at[p], a = mid(from), b = mid(m.jump), pts = m.up ? [a, b] : paths[from]; s.at[p] = m.end;
+      say(m.up ? 'A ladder! Up to ' + m.end + '.' : 'A snake! Down to ' + m.end + '.');
+      slide(p, pts, m.up ? 700 : 1000, m.up);
+      for (var k = 0; k < 6; k++) setTimeout(function (k) { VT.beep(m.up ? 400 + k * 90 : 460 - k * 55, 0.09, m.up ? 'triangle' : 'sawtooth', m.up ? 0.07 : 0.035); }, k * 110, k);
+      T.wait(m.up ? 900 : 1250, function () { place(); after(); });
+    }
+    function after() { hud(); if (s.at[p] === 100) return finish(p); if (n === 6) { say('A six! Roll again.'); return T.wait(500, begin); } T.wait(350, next); }
+  }
+  function slide(p, pts, ms) {
+    if (VT.reducedMotion) return place(); var t0 = performance.now(), e = el[p]; e.classList.add('free');
+    (function f(t) { var q = VT.clamp((t - t0) / ms, 0, 1), k = (q * q * (3 - 2 * q)) * (pts.length - 1), i = Math.min(pts.length - 2, k | 0), u = k - i; put(p, pts[i][0] + (pts[i + 1][0] - pts[i][0]) * u, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * u); if (q < 1 && el[p] === e) requestAnimationFrame(f); else e.classList.remove('free'); })(t0);
+  }
+  function next() { do { s.turn = (s.turn + 1) % 4; } while (s.at[s.turn] === null); begin(); }
+  function finish(p) {
+    s.phase = 'over'; TT.save(null); var solo = s.ai.some(function (a, q) { return a && s.at[q] !== null; }); if (solo && !s.ai[p]) TT.win(); hud(); say(''); if (!s.ai[p]) { TT.confetti(); TT.fanfare(); }
+    var rank = [0, 1, 2, 3].filter(function (q) { return s.at[q] !== null; }).sort(function (a, b) { return s.at[b] - s.at[a]; });
+    VT.overlay(ov, { eyebrow: 'First to 100', title: who(p) === 'You' ? 'You win!' : who(p) + ' wins', stats: rank.map(function (q, i) { return [who(q), s.at[q], i === 0]; }), button: 'Play again', onAction: function () { VT.hide(ov); start(s.at.map(function (a, q) { return a === null ? null : s.ai[q] ? 'ai' : 'h'; })); }, secondary: { label: 'Change players', onAction: menu } });
+  }
+  function start(seats) {
+    T.cancel(); var h = seats.filter(function (x) { return x === 'h'; }).length;
+    s = { at: seats.map(function (x) { return x ? 0 : null; }), ai: seats.map(function (x) { return x === 'ai'; }), names: seats.map(function (x, p) { return x === 'h' && h === 1 ? 'You' : NAME[p]; }), turn: 0, rolls: 0, phase: 'roll' };
+    makeTokens(); place(); die.set(6); begin();
+  }
+  function menu() {
+    T.cancel(); var x = TT.load(), h = 'h', a = 'ai', o = [{ label: '1 vs computer', onAction: function () { start([h, null, null, a]); } }, { label: '1 vs 3 computers', onAction: function () { start([h, a, a, a]); } }, { label: '2 players', onAction: function () { start([h, null, null, h]); } }, { label: '3 players', onAction: function () { start([h, h, h, null]); } }, { label: '4 players', onAction: function () { start([h, h, h, h]); } }];
+    if (x && x.at) o.unshift({ label: 'Resume game', onAction: function () { s = x; makeTokens(); place(); die.set(6); begin(); } });
+    VT.menu(ov, { eyebrow: 'For 1 to 4 players', title: 'Snakes and Ladders', sub: 'Climb the ladders, dodge the snakes and be the first to land exactly on 100.', options: o });
+  }
+  $('#dice').addEventListener('click', roll); $('#dice').addEventListener('keyup', function (e) { if (e.code === 'Space') e.preventDefault(); });
+  window.addEventListener('keydown', function (e) { if (e.code === 'Space' && !e.repeat && ov.hidden && !s.ai[s.turn]) { e.preventDefault(); roll(); } });
+  $('#new').addEventListener('click', menu);
+  drawBoard(); TT.fit({ ratio: 1, below: 190 });
+  s = { at: [0, 0, 0, 0], ai: [true, true, true, true], names: NAME.slice(), turn: 0, rolls: 0, phase: 'over' }; makeTokens(); place(); die.set(6); hud(); menu();
+  if (VT.preview) setTimeout(function () { T.cancel(); s.at = [57, 33, 14, 78]; s.names = ['You', 'Green', 'Yellow', 'Blue']; makeTokens(); s.rolls = 41; s.ai[0] = false; s.phase = 'roll'; place(); die.set(5); hud(); say('Your turn. Tap the dice.'); }, 60);
+  VT.ready();
+
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en" data-voltara-game data-vt-theme="volt">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>8 Ball Pool — VOLTARA</title>
+<link rel="canonical" href="https://voltara.dhurta.com/games/8-ball-pool/" />
+<script src="../_shared/themes.js"></script>
+<link rel="stylesheet" href="../_shared/vt.css" />
+<link rel="stylesheet" href="../_shared/table.css" />
+<style>
+  #cv { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; filter: drop-shadow(0 18px 30px rgba(0, 0, 0, .5)); outline: none; }
+  #cv:focus-visible { outline: 2px solid var(--lime); }
+  .spin { display: flex; border: 1px solid var(--line2); border-radius: 23px; overflow: hidden; width: 100%; }
+  .spin button { flex: 1; height: 36px; padding: 0 10px; border: 0; background: none; font: 600 13px var(--font); color: var(--muted); }
+  .spin button[aria-pressed='true'] { background: var(--lime); color: var(--ink); }
+  .balls { display: flex; gap: 3px; margin-top: 5px; min-height: 11px; } .balls u { width: 11px; height: 11px; border-radius: 50%; box-shadow: inset 0 -2px 3px #0005; }
+  .tall .box { grid-template-columns: 1fr 1fr; } .tall .msg { grid-column: 1 / -1; }
+  @media (max-width: 620px) { .tall .box { grid-template-columns: 1fr; } }
+  @media (max-width: 420px) { .balls { gap: 2px; } .balls u { width: 9px; height: 9px; } }
+</style>
+</head>
+<body>
+<div class="vt-app">
+  <div class="vt-hud">
+    <div class="vt-stat accent"><b>Turn</b><span id="turn">You</span></div>
+    <div class="vt-stat"><b>Shots</b><span id="shots">0</span></div>
+    <div class="vt-stat"><b>Wins</b><span id="wins">0</span></div>
+    <div class="vt-spacer"></div>
+    <button class="vt-btn vt-btn--sm" id="new">New</button>
+  </div>
+  <div class="vt-stage" id="stage">
+    <div class="vt-center"><div class="play" id="play">
+      <div class="board"><canvas id="cv" tabindex="0" role="application" aria-label="Pool table. Left and right arrows aim, hold shift for fine aim, up and down set power, space shoots."></canvas></div>
+      <div class="panel">
+        <div class="seats" id="seats"></div>
+        <div class="box"><div class="msg" id="msg" role="status"></div>
+          <div class="spin" id="spin" role="group" aria-label="Cue ball spin"><button data-s="-0.8">Draw</button><button data-s="0" aria-pressed="true">Centre</button><button data-s="1">Follow</button></div>
+          <button class="power" id="power" aria-label="Shot power"></button></div>
+      </div>
+    </div></div>
+    <div class="vt-overlay" id="ov" hidden></div>
+  </div>
+</div>
+<script src="../_shared/vt.js"></script>
+<script src="../_shared/table.js"></script>
+<script src="../_shared/discs.js"></script>
+<script src="rules.js"></script>
+<script>
+(function () {
+  var $ = VT.$, P = Pool, W = P.W, H = P.H, R = P.R, F = 50, ov = $('#ov'), T = TT.timer();
+  var w = P.setup(), st = P.newState(), level = 1, phase = 'menu', ang = 0, pow = 0, spin = 0, log = [], before = [], fx = [], shots = 0, acc = 0, drag = null, base = null, k = 1, rot = false, M = [], spr = [];
+  var COL = [null, '#f4b81c', '#1d4fc4', '#d8262e', '#5d2a91', '#f07a1f', '#15803d', '#7f1d28', '#17181b', '#f4b81c', '#1d4fc4', '#d8262e', '#5d2a91', '#f07a1f', '#15803d', '#7f1d28'], NOISE = [0.028, 0.009, 0.0015];
+  var view = VT.canvas($('#cv'), function () { base = null; spr = []; }), ctx = view.ctx;
+
+  /* ── Balls: shaded per pixel from a 3D orientation, so numbers and stripes really roll ── */
+  var NUM = [];
+  for (var n = 0; n < 16; n++) { var c = document.createElement('canvas'); c.width = c.height = 48; var g = c.getContext('2d', { willReadFrequently: true }); if (n) { g.font = '700 ' + (n > 9 ? 30 : 36) + 'px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(n, 24, 26); } NUM.push(g.getImageData(0, 0, 48, 48).data); }
+  function rgb(h) { return [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]; }
+  var RGB = COL.map(function (c) { return c ? rgb(c) : [250, 246, 236]; });
+  function orient(i) { var a = Math.random() * 6.3, b = Math.random() * 1.1 - 0.55, ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b); return [ca, -sa * cb, sa * sb, sa, ca * cb, -ca * sb, 0, sb, cb]; }
+  function resetLook() { M = w.balls.map(function (_, i) { return orient(i); }); spr = []; }
+  function turn(i, dx, dy) {
+    var d = Math.hypot(dx, dy); if (d < 0.02) return;
+    if (rot) { var t = dx; dx = -dy; dy = t; }
+    var a = d / R, x = -dy / d, y = dx / d, c = Math.cos(a), s = Math.sin(a), q = 1 - c, r = [c + x * x * q, x * y * q, y * s, x * y * q, c + y * y * q, -x * s, -y * s, x * s, c], m = M[i], o = [];
+    for (var e = 0; e < 3; e++) for (var f = 0; f < 3; f++) o.push(r[e * 3] * m[f] + r[e * 3 + 1] * m[3 + f] + r[e * 3 + 2] * m[6 + f]);
+    M[i] = o; spr[i] = null;
+  }
+  function sprite(i) {
+    if (spr[i]) return spr[i];
+    var rad = R * k * view.dpr, D = Math.ceil(rad * 2) + 2, c = document.createElement('canvas'); c.width = c.height = D; var g = c.getContext('2d'), im = g.createImageData(D, D), d = im.data, m = M[i], col = RGB[i], tx = NUM[i], mid = D / 2, o = 0;
+    for (var y = 0; y < D; y++) for (var x = 0; x < D; x++, o += 4) {
+      var nx = (x + 0.5 - mid) / rad, ny = (y + 0.5 - mid) / rad, r2 = nx * nx + ny * ny, e = (1 - Math.sqrt(r2)) * rad + 0.5; if (e <= 0) continue;
+      var nz = Math.sqrt(Math.max(0, 1 - r2)), lx = m[0] * nx + m[3] * ny + m[6] * nz, ly = m[1] * nx + m[4] * ny + m[7] * nz, lz = m[2] * nx + m[5] * ny + m[8] * nz;
+      var p = i > 8 && Math.abs(ly) > 0.56 ? RGB[0] : col, cr = p[0], cg = p[1], cb = p[2];
+      if (i && Math.abs(lz) > 0.86) { cr = 250; cg = 246; cb = 236; var u = Math.floor(24 + lx / 0.51 * 24 * (lz > 0 ? 1 : -1)), v = Math.floor(24 + ly / 0.51 * 24), al = u >= 0 && v >= 0 && u < 48 && v < 48 ? tx[(v * 48 + u) * 4 + 3] / 255 : 0; cr *= 1 - al * 0.92; cg *= 1 - al * 0.92; cb *= 1 - al * 0.92; }
+      if (!i && Math.abs(lz) > 0.985) { cr = 214; cg = 40; cb = 46; }
+      var df = 0.36 + 0.78 * Math.max(0, -0.42 * nx - 0.5 * ny + 0.76 * nz), sp = Math.pow(Math.max(0, -0.36 * nx - 0.46 * ny + 0.81 * nz), 60) * 210;
+      d[o] = cr * df + sp; d[o + 1] = cg * df + sp; d[o + 2] = cb * df + sp; d[o + 3] = Math.min(1, e) * 255;
+    }
+    g.putImageData(im, 0, 0); return (spr[i] = c);
+  }
+  /* ── Table ─────────────────────────────────────────────── */
+  function frame(g, dpr) { g.setTransform(dpr * k, 0, 0, dpr * k, 0, 0); if (rot) g.transform(0, 1, -1, 0, H + 2 * F, 0); g.translate(F, F); }
+  function circle(g, x, y, r, fill, stroke, lw) { g.beginPath(); g.arc(x, y, r, 0, 7); if (fill) { g.fillStyle = fill; g.fill(); } if (stroke) { g.lineWidth = lw || 1; g.strokeStyle = stroke; g.stroke(); } }
+  function paint() {
+    base = document.createElement('canvas'); base.width = view.w * view.dpr; base.height = view.h * view.dpr; var g = base.getContext('2d'), i, cl = TT.cloth(); frame(g, view.dpr);
+    var fr = g.createLinearGradient(-F, -F, W, H + F * 2); [[0, '#8a4a24'], [0.35, '#54270f'], [0.6, '#74391a'], [1, '#341506']].forEach(function (q) { fr.addColorStop(q[0], q[1]); });
+    g.fillStyle = fr; g.beginPath(); g.roundRect(-F, -F, W + 2 * F, H + 2 * F, 38); g.fill();
+    g.save(); g.clip(); g.globalAlpha = 0.13; g.strokeStyle = '#ffcf98'; for (i = 0; i < 44; i++) { g.beginPath(); g.moveTo(-F, -F + i * 14); g.bezierCurveTo(W * 0.3, -F + i * 14 - 9, W * 0.7, -F + i * 14 + 10, W + F, -F + i * 14); g.stroke(); } g.restore();
+    g.strokeStyle = 'rgba(255,214,150,.45)'; g.lineWidth = 2; g.beginPath(); g.roundRect(-F + 5, -F + 5, W + 2 * F - 10, H + 2 * F - 10, 33); g.stroke();
+    // Pearl sights
+    for (i = 1; i < 8; i++) if (i !== 4) [-F + 13, H + F - 13].forEach(function (y) { dia(i * W / 8, y); }); for (i = 1; i < 4; i++) [-F + 13, W + F - 13].forEach(function (x) { dia(x, i * H / 4); });
+    function dia(x, y) { g.fillStyle = '#f6ead2'; g.beginPath(); g.moveTo(x, y - 5); g.lineTo(x + 5, y); g.lineTo(x, y + 5); g.lineTo(x - 5, y); g.fill(); }
+    var bed = g.createRadialGradient(W * 0.45, H * 0.42, 60, W / 2, H / 2, W * 0.62); bed.addColorStop(0, cl[0]); bed.addColorStop(1, cl[1]);
+    g.fillStyle = bed; g.beginPath(); g.roundRect(-24, -24, W + 48, H + 48, 8); g.fill();
+    // Cushions sit between the pockets with angled ends
+    g.shadowColor = 'rgba(0,0,0,.55)'; g.shadowBlur = 9 * k * view.dpr; g.fillStyle = cl[0];
+    [[[36, 0], [473, 0], [479, -25], [11, -25]], [[527, 0], [964, 0], [989, -25], [521, -25]], [[36, H], [473, H], [479, H + 25], [11, H + 25]], [[527, H], [964, H], [989, H + 25], [521, H + 25]], [[0, 36], [0, H - 36], [-25, H - 11], [-25, 11]], [[W, 36], [W, H - 36], [W + 25, H - 11], [W + 25, 11]]].forEach(function (p) { g.beginPath(); p.forEach(function (q, j) { g[j ? 'lineTo' : 'moveTo'](q[0], q[1]); }); g.closePath(); g.fill(); });
+    g.shadowColor = 'transparent'; g.strokeStyle = 'rgba(255,255,255,.28)'; g.lineWidth = 2; P.SEG.forEach(function (s) { if (s[0] !== s[2] && s[1] !== s[3]) return; g.beginPath(); g.moveTo(s[0], s[1]); g.lineTo(s[2], s[3]); g.stroke(); });
+    P.POCKETS.forEach(function (p, i) { var x = p.x, y = p.y, r = i % 3 === 1 ? 23 : 27; circle(g, x, y, r + 5, '#1a1210', '#c89a4e', 3); var h = g.createRadialGradient(x, y + 4, 3, x, y, r); h.addColorStop(0, '#000'); h.addColorStop(1, '#141210'); circle(g, x, y, r, h); });
+    g.strokeStyle = 'rgba(255,255,255,.22)'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(P.HEAD, 0); g.lineTo(P.HEAD, H); g.stroke(); circle(g, 730, H / 2, 3.5, 'rgba(255,255,255,.4)');
+  }
+  function ball(i, x, y, z) {
+    var s = sprite(i), d = s.width / view.dpr / k * (z || 1);
+    ctx.save(); ctx.translate(x, y); if (rot) ctx.rotate(-Math.PI / 2);
+    if (!z) { ctx.beginPath(); ctx.ellipse(3.5, 5.5, R * 1.02, R * 0.94, 0.4, 0, 7); ctx.fillStyle = 'rgba(0,0,0,.33)'; ctx.fill(); }
+    ctx.drawImage(s, -d / 2, -d / 2, d, d); ctx.restore();
+  }
+  function render() {
+    k = Math.min(view.w, view.h) / (H + 2 * F); if (!base) paint();
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, base.width, base.height); ctx.drawImage(base, 0, 0); frame(ctx, view.dpr);
+    fx.forEach(function (f) { ctx.globalAlpha = f.t; ball(f.id, f.x, f.y, 0.45 + f.t * 0.5); ctx.globalAlpha = 1; });
+    var q = w.balls[0];
+    if (phase === 'aim' || phase === 'show') {
+      var t = w.trace(q.x, q.y, R, ang, q), cx = Math.cos(ang), cy = Math.sin(ang);
+      ctx.lineWidth = 1.8; ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.beginPath(); ctx.moveTo(q.x + cx * R, q.y + cy * R); ctx.lineTo(t.x, t.y); ctx.stroke();
+      if (t.ball) {
+        var bad = P.targets(w, st).indexOf(t.ball.id) < 0, a = Math.atan2(t.ball.y - t.y, t.ball.x - t.x), cut = Math.cos(a - ang), side = Math.sin(ang - a) > 0 ? 1 : -1;
+        circle(ctx, t.x, t.y, R, null, bad ? '#ff6b6b' : 'rgba(255,255,255,.9)', 1.8);
+        if (!bad) { ctx.lineWidth = 2.4; ctx.strokeStyle = '#ffe27a'; ctx.beginPath(); ctx.moveTo(t.ball.x, t.ball.y); ctx.lineTo(t.ball.x + Math.cos(a) * (R + 90 * cut), t.ball.y + Math.sin(a) * (R + 90 * cut)); ctx.stroke(); var l = 55 * Math.sqrt(1 - cut * cut); ctx.lineWidth = 1.6; ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.beginPath(); ctx.moveTo(t.x, t.y); ctx.lineTo(t.x + Math.cos(a + side * Math.PI / 2) * l, t.y + Math.sin(a + side * Math.PI / 2) * l); ctx.stroke(); }
+        else { ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(t.x - 5, t.y - 5); ctx.lineTo(t.x + 5, t.y + 5); ctx.moveTo(t.x + 5, t.y - 5); ctx.lineTo(t.x - 5, t.y + 5); ctx.stroke(); }
+      } else circle(ctx, t.x, t.y, R, null, 'rgba(255,255,255,.6)', 1.4);
+      if (phase === 'aim' && st.hand) circle(ctx, q.x, q.y, R + 6, null, 'rgba(255,255,255,.75)', 2);
+    }
+    w.balls.forEach(function (b, i) { if (b.on) ball(i, b.x, b.y); });
+    if (phase === 'aim' || phase === 'show') {
+      ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(ang + Math.PI); var o = R + 7 + pow * 75, L = 430;
+      ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(o, 6, L, 7);
+      var s = ctx.createLinearGradient(0, -6, 0, 6); s.addColorStop(0, '#fbe6bd'); s.addColorStop(0.5, '#dfb776'); s.addColorStop(1, '#8a5a26'); ctx.fillStyle = s; ctx.beginPath(); ctx.moveTo(o, -2.8); ctx.lineTo(o + L * 0.62, -4.6); ctx.lineTo(o + L * 0.62, 4.6); ctx.lineTo(o, 2.8); ctx.fill();
+      var h = ctx.createLinearGradient(0, -7, 0, 7); h.addColorStop(0, '#6b2b33'); h.addColorStop(0.4, '#3a1218'); h.addColorStop(1, '#120507'); ctx.fillStyle = h; ctx.beginPath(); ctx.moveTo(o + L * 0.62, -4.6); ctx.lineTo(o + L, -6.6); ctx.lineTo(o + L, 6.6); ctx.lineTo(o + L * 0.62, 4.6); ctx.fill();
+      ctx.fillStyle = '#e8c06a'; ctx.fillRect(o + L * 0.61, -4.7, 5, 9.4); ctx.fillStyle = '#f7f3e8'; ctx.fillRect(o, -2.8, 9, 5.6); ctx.fillStyle = '#3d8fd1'; ctx.fillRect(o - 2, -2.8, 3, 5.6); ctx.restore();
+    }
+  }
+
+  /* ── Turns ─────────────────────────────────────────────── */
+  function who(p) { return level < 0 ? 'Player ' + (p + 1) : p ? 'Computer' : 'You'; }
+  function say(t) { $('#msg').textContent = t; }
+  function dots(p) { if (!st.groups) return 'Open table'; var g = st.groups[p], s = ''; for (var i = 1 + g * 8; i < 8 + g * 8; i++) if (w.balls[i].on) s += '<u style="background:' + (g ? 'linear-gradient(#f6f0e2 22%,' + COL[i] + ' 22% 78%,#f6f0e2 78%)' : COL[i]) + '"></u>'; return '<span class="balls" role="img" aria-label="' + P.left(w, g) + ' ' + (g ? 'stripes' : 'solids') + ' left">' + (s || '<u style="background:' + COL[8] + '"></u>') + '</span>'; }
+  function hud() {
+    $('#turn').textContent = who(st.turn); $('#shots').textContent = shots; $('#wins').textContent = VT.getBest('wins') || 0;
+    TT.seats([0, 1].map(function (p) { return { name: who(p) + (st.groups ? (st.groups[p] ? ', stripes' : ', solids') : ''), cls: p ? 'c-blue' : 'c-red', on: st.turn === p && !st.over, sub: dots(p) }; })); $('#power').disabled = phase !== 'aim';
+  }
+  function begin(note) {
+    var ai = level >= 0 && st.turn === 1; phase = ai ? 'think' : 'aim'; pow = 0;
+    var q = w.balls[0], tg = P.targets(w, st), near = tg.map(function (i) { return w.balls[i]; }).sort(function (a, b) { return Math.hypot(a.x - q.x, a.y - q.y) - Math.hypot(b.x - q.x, b.y - q.y); })[0]; if (near) ang = Math.atan2(near.y - q.y, near.x - q.x);
+    TT.save({ b: w.balls, st: st, level: level, shots: shots }); hud();
+    say((note ? note + ' ' : '') + (ai ? 'Computer is lining up…' : (level < 0 ? who(st.turn) + ': ' : '') + (st.hand && !st.breaking ? 'Drag the cue ball anywhere, then aim.' : note ? '' : st.breaking ? 'Tap the table to aim, then pull the power bar to break.' : tg[0] === 8 && tg.length === 1 ? 'Sink the 8 to win.' : 'Your shot.')));
+    if (ai) T.wait(note ? 900 : 300, function () {
+      var my = w;
+      DiscWorld.think(P.candidates(w, st), function (c) { return P.score(w, st, c); }, function (l) {
+        if (my !== w || phase !== 'think') return;
+        var c = l[level === 0 ? Math.min(l.length - 1, VT.randInt(0, 3)) : 0]; q.x = c.x; q.y = c.y; ang = c.ang; phase = 'show';
+        T.wait(800, function () { shoot(c.pow, c.spin, (Math.random() + Math.random() - 1) * NOISE[level]); });
+      });
+    });
+  }
+  function shoot(p, sp, err) { before = P.targets(w, st); log = []; P.shoot(w, ang + (err || 0), p, sp); shots++; phase = 'run'; acc = 0; pow = 0; hud(); say(''); VT.beep(420, 0.04, 'triangle', 0.09); }
+  function ev(t, a, b, s) {
+    log.push([t, a, b, s]);
+    if (t === 'pot') { fx.push({ id: a.id, x: a.x, y: a.y, t: 1 }); VT.beep(a.id ? 330 : 120, 0.16, 'triangle', 0.09); }
+    else if (s > 40) VT.beep(t === 'hit' ? 1300 + Math.random() * 200 : 200, 0.02, 'triangle', Math.min(0.08, s / 12000));
+  }
+  function update(dt) {
+    fx = fx.filter(function (f) { return (f.t -= dt * 4) > 0; });
+    if (phase === 'aim') { var tn = (VT.keys.has('ArrowRight') ? 1 : 0) - (VT.keys.has('ArrowLeft') ? 1 : 0), up = (VT.keys.has('ArrowUp') ? 1 : 0) - (VT.keys.has('ArrowDown') ? 1 : 0); ang += tn * dt * (VT.keys.has('ShiftLeft') || VT.keys.has('ShiftRight') ? 0.06 : 0.7); if (up) power.set(pow + up * dt * 0.7); }
+    if (phase !== 'run') return;
+    var old = w.balls.map(function (b) { return [b.x, b.y]; }), done = false; acc += dt;
+    while (acc >= DiscWorld.DT) { acc -= DiscWorld.DT; w.step(ev); if (!w.moving()) { done = true; break; } }
+    w.balls.forEach(function (b, i) { if (b.on) turn(i, b.x - old[i][0], b.y - old[i][1]); });
+    if (done) settled();
+  }
+  function settled() {
+    var p = st.turn, r = P.judge(w, st, log, before);
+    if (st.over) return finish();
+    var n = r.foul ? r.foul + '. ' + (who(1 - p) === 'You' ? 'You have' : who(1 - p) + ' has') + ' ball in hand.' : r.note === 'groups' ? who(p) + (who(p) === 'You' ? ' are ' : ' is ') + (st.groups[p] ? 'stripes.' : 'solids.') : r.note || (r.again ? 'Nice pot. Go again.' : '');
+    begin(n);
+  }
+  function finish() {
+    phase = 'over'; TT.save(null); var o = st.over, me = level < 0 || o.winner === 0; if (level >= 0 && me) TT.win(); hud(); say(''); if (me) { TT.confetti(); TT.fanfare(); }
+    VT.overlay(ov, { eyebrow: o.early ? 'The 8 went down too soon' : 'The 8 is down', title: who(o.winner) === 'You' ? 'You win!' : who(o.winner) + ' wins', stats: [['Shots', shots]], button: 'Rack again', onAction: function () { VT.hide(ov); start(level); }, secondary: { label: 'Change opponent', onAction: menu } });
+  }
+  function start(l) { T.cancel(); level = l; w = P.setup(); st = P.newState(); shots = 0; fx = []; resetLook(); setSpin(0); begin(); $('#cv').focus({ preventScroll: true }); }
+  function resume(x) { T.cancel(); level = x.level; st = x.st; shots = x.shots; w = P.setup(); w.balls.forEach(function (b, i) { Object.assign(b, x.b[i]); }); resetLook(); begin(); }
+  function menu() {
+    T.cancel(); phase = 'menu'; var x = TT.load();
+    var o = [{ label: 'Easy', onAction: function () { start(0); } }, { label: 'Medium', onAction: function () { start(1); } }, { label: 'Hard', onAction: function () { start(2); } }, { label: '2 players', onAction: function () { start(-1); } }];
+    if (x && x.b && x.st) o.unshift({ label: 'Resume game', onAction: function () { resume(x); } });
+    VT.menu(ov, { eyebrow: 'Play the computer or a friend', title: '8 Ball Pool', sub: 'Clear your solids or stripes, then sink the 8. Tap to aim, pull the power bar and let go.', options: o });
+  }
+
+  /* ── Input ─────────────────────────────────────────────── */
+  function at(e) { var r = $('#cv').getBoundingClientRect(), x = (e.clientX - r.left) / k - F, y = (e.clientY - r.top) / k - F; return rot ? [y, H - x] : [x, y]; }
+  function aim(p) { var q = w.balls[0], dx = p[0] - q.x, dy = p[1] - q.y; if (Math.hypot(dx, dy) > R) ang = Math.atan2(dy, dx); }
+  $('#cv').addEventListener('pointerdown', function (e) { if (phase !== 'aim') return; var p = at(e), q = w.balls[0]; this.setPointerCapture(e.pointerId); drag = st.hand && Math.hypot(p[0] - q.x, p[1] - q.y) < R * 2.6 ? 'move' : 'aim'; if (drag === 'aim') aim(p); });
+  $('#cv').addEventListener('pointermove', function (e) { if (!drag || phase !== 'aim') return; var p = at(e), q = w.balls[0]; if (drag === 'move') { var x = VT.clamp(p[0], R, st.breaking ? P.HEAD : W - R), y = VT.clamp(p[1], R, H - R); if (P.free(w, x, y)) { q.x = x; q.y = y; } } else aim(p); });
+  ['pointerup', 'pointercancel'].forEach(function (n) { $('#cv').addEventListener(n, function () { drag = null; }); });
+  var power = TT.power($('#power'), function (p) { pow = p; }, function (p) { if (phase === 'aim') shoot(p, spin); });
+  function setSpin(v) { spin = v; document.querySelectorAll('#spin button').forEach(function (b) { b.setAttribute('aria-pressed', String(+b.dataset.s === v)); }); }
+  $('#spin').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) setSpin(+b.dataset.s); });
+  window.addEventListener('keydown', function (e) { if (e.code === 'Space' && !e.repeat && phase === 'aim' && ov.hidden && !(e.target.closest && e.target.closest('#spin'))) { e.preventDefault(); var p = pow; power.set(0); shoot(p > 0.04 ? p : 0.5, spin); } });
+  $('#power').addEventListener('keyup', function (e) { if (e.code === 'Space') e.preventDefault(); });
+  $('#new').addEventListener('click', menu);
+
+  var q0 = (W + 2 * F) / (H + 2 * F);
+  resetLook(); TT.fit({ ratio: q0, tallRatio: 1 / q0, below: window.innerWidth < 620 ? 232 : 190, max: 640, cb: function (a, b) { var r = b > a; if (r !== rot) { rot = r; base = null; } } }); hud(); menu();
+  if (VT.preview) setTimeout(function () {
+    T.cancel(); document.activeElement.blur(); level = 1; w = P.setup(); st = P.newState(); [[0.004, 1], [0.9, 0.7]].forEach(function (q) { P.shoot(w, q[0], q[1], 0); w.settle(); if (!w.balls[0].on) P.place(w, 0, 420, 330); if (!w.balls[8].on) P.place(w, 8, 700, 150); });
+    st = { turn: 0, groups: [0, 1], breaking: false, hand: false, over: null }; resetLook(); phase = 'aim'; shots = 7; var c = P.candidates(w, st)[0]; ang = c.ang; pow = 0.4; hud(); say('Your shot.');
+  }, 80);
+  VT.loop(update, render).start();
+  VT.ready();
+
+})();
+</script>
+</body>
+</html>
