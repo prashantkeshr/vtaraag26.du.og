@@ -20,6 +20,18 @@ export interface LocalPage {
   faq: { q: string; a: string }[];
 }
 
+export interface PlayerLabels {
+  play: string;
+  focus: string;
+  fullscreen: string;
+  reload: string;
+  open: string;
+  favorite: string;
+  saved: string;
+  exit: string;
+  loading: string;
+}
+
 export interface LangInfo {
   label: string;
   dir: 'ltr' | 'rtl';
@@ -27,21 +39,21 @@ export interface LangInfo {
   how: string;
   tips: string;
   faq: string;
-  /** Says that the buttons inside the game are in English. */
-  note: string;
+  /** Buttons around the game. The text inside games lives in public/games/_shared/lang-<lang>.js. */
+  ui: PlayerLabels;
   english: string;
   more: string;
 }
 
 export const langs: Record<LocalLang, LangInfo> = {
-  hi: { label: 'हिन्दी', dir: 'ltr', locale: 'hi_IN', how: 'कैसे खेलें', tips: 'काम के सुझाव', faq: 'सवाल और जवाब', note: 'गेम के अंदर के बटन अंग्रेज़ी में हैं।', english: 'यह पेज अंग्रेज़ी में देखें', more: 'और गेम' },
-  ne: { label: 'नेपाली', dir: 'ltr', locale: 'ne_NP', how: 'कसरी खेल्ने', tips: 'उपयोगी सुझाव', faq: 'प्रश्न र उत्तर', note: 'खेलभित्रका बटनहरू अंग्रेजीमा छन्।', english: 'यो पृष्ठ अंग्रेजीमा हेर्नुहोस्', more: 'अरू खेलहरू' },
-  zh: { label: '中文', dir: 'ltr', locale: 'zh_CN', how: '玩法', tips: '技巧', faq: '常见问题', note: '游戏内的按钮为英文。', english: '查看英文页面', more: '更多游戏' },
-  ja: { label: '日本語', dir: 'ltr', locale: 'ja_JP', how: '遊び方', tips: 'コツ', faq: 'よくある質問', note: 'ゲーム内のボタンは英語表記です。', english: '英語版のページを見る', more: 'ほかのゲーム' },
-  tr: { label: 'Türkçe', dir: 'ltr', locale: 'tr_TR', how: 'Nasıl oynanır', tips: 'İpuçları', faq: 'Sorular', note: 'Oyunun içindeki düğmeler İngilizcedir.', english: 'Bu sayfayı İngilizce gör', more: 'Diğer oyunlar' },
-  fa: { label: 'فارسی', dir: 'rtl', locale: 'fa_IR', how: 'روش بازی', tips: 'نکته‌ها', faq: 'پرسش‌ها', note: 'دکمه‌های داخل بازی به انگلیسی هستند.', english: 'دیدن این صفحه به انگلیسی', more: 'بازی‌های دیگر' },
-  es: { label: 'Español', dir: 'ltr', locale: 'es_ES', how: 'Cómo se juega', tips: 'Consejos', faq: 'Preguntas', note: 'Los botones dentro del juego están en inglés.', english: 'Ver esta página en inglés', more: 'Más juegos' },
-  ar: { label: 'العربية', dir: 'rtl', locale: 'ar_AR', how: 'طريقة اللعب', tips: 'نصائح', faq: 'أسئلة وأجوبة', note: 'الأزرار داخل اللعبة باللغة الإنجليزية.', english: 'عرض هذه الصفحة بالإنجليزية', more: 'ألعاب أخرى' },
+  hi: { label: 'हिन्दी', dir: 'ltr', locale: 'hi_IN', how: 'कैसे खेलें', tips: 'काम के सुझाव', faq: 'सवाल और जवाब', ui: { play: 'खेलें', focus: 'फ़ोकस', fullscreen: 'पूरी स्क्रीन', reload: 'फिर से लोड करें', open: 'अलग खोलें', favorite: 'पसंदीदा', saved: 'सहेजा गया', exit: 'बाहर', loading: 'गेम खुल रहा है' }, english: 'यह पेज अंग्रेज़ी में देखें', more: 'और गेम' },
+  ne: { label: 'नेपाली', dir: 'ltr', locale: 'ne_NP', how: 'कसरी खेल्ने', tips: 'उपयोगी सुझाव', faq: 'प्रश्न र उत्तर', ui: { play: 'खेल्नुहोस्', focus: 'फोकस', fullscreen: 'पूरा स्क्रिन', reload: 'फेरि लोड गर्नुहोस्', open: 'छुट्टै खोल्नुहोस्', favorite: 'मनपर्ने', saved: 'सुरक्षित', exit: 'बाहिर', loading: 'खेल खुल्दै छ' }, english: 'यो पृष्ठ अंग्रेजीमा हेर्नुहोस्', more: 'अरू खेलहरू' },
+  zh: { label: '中文', dir: 'ltr', locale: 'zh_CN', how: '玩法', tips: '技巧', faq: '常见问题', ui: { play: '开始游戏', focus: '专注模式', fullscreen: '全屏', reload: '重新加载', open: '单独打开', favorite: '收藏', saved: '已收藏', exit: '退出', loading: '游戏加载中' }, english: '查看英文页面', more: '更多游戏' },
+  ja: { label: '日本語', dir: 'ltr', locale: 'ja_JP', how: '遊び方', tips: 'コツ', faq: 'よくある質問', ui: { play: 'プレイ', focus: '集中モード', fullscreen: '全画面', reload: '再読み込み', open: '別タブで開く', favorite: 'お気に入り', saved: '保存済み', exit: '終了', loading: 'ゲームを読み込み中' }, english: '英語版のページを見る', more: 'ほかのゲーム' },
+  tr: { label: 'Türkçe', dir: 'ltr', locale: 'tr_TR', how: 'Nasıl oynanır', tips: 'İpuçları', faq: 'Sorular', ui: { play: 'Oyna', focus: 'Odak', fullscreen: 'Tam ekran', reload: 'Yeniden yükle', open: 'Ayrı aç', favorite: 'Favorilere ekle', saved: 'Kaydedildi', exit: 'Çık', loading: 'Oyun yükleniyor' }, english: 'Bu sayfayı İngilizce gör', more: 'Diğer oyunlar' },
+  fa: { label: 'فارسی', dir: 'rtl', locale: 'fa_IR', how: 'روش بازی', tips: 'نکته‌ها', faq: 'پرسش‌ها', ui: { play: 'شروع بازی', focus: 'تمرکز', fullscreen: 'تمام‌صفحه', reload: 'بارگذاری دوباره', open: 'باز کردن جداگانه', favorite: 'علاقه‌مندی', saved: 'ذخیره شد', exit: 'خروج', loading: 'بازی بارگذاری می‌شود' }, english: 'دیدن این صفحه به انگلیسی', more: 'بازی‌های دیگر' },
+  es: { label: 'Español', dir: 'ltr', locale: 'es_ES', how: 'Cómo se juega', tips: 'Consejos', faq: 'Preguntas', ui: { play: 'Jugar', focus: 'Concentración', fullscreen: 'Pantalla completa', reload: 'Recargar', open: 'Abrir aparte', favorite: 'Favorito', saved: 'Guardado', exit: 'Salir', loading: 'Cargando el juego' }, english: 'Ver esta página en inglés', more: 'Más juegos' },
+  ar: { label: 'العربية', dir: 'rtl', locale: 'ar_AR', how: 'طريقة اللعب', tips: 'نصائح', faq: 'أسئلة وأجوبة', ui: { play: 'العب الآن', focus: 'وضع التركيز', fullscreen: 'ملء الشاشة', reload: 'إعادة التحميل', open: 'فتح منفصل', favorite: 'المفضلة', saved: 'تم الحفظ', exit: 'خروج', loading: 'جارٍ تحميل اللعبة' }, english: 'عرض هذه الصفحة بالإنجليزية', more: 'ألعاب أخرى' },
 };
 
 /** Names a game goes by elsewhere: shown on its page, matched by site search and listed as alternateName. */
@@ -133,14 +145,14 @@ export const localPages: Record<string, LocalPage[]> = {
       ['黒が先手です。線の交点をタップして石を置きます。', '置いた石は動かせません。', '縦、横、斜めのいずれかに5つ以上並べれば勝ちです。'],
       ['相手の「三」は両端が空いていたらすぐに止めましょう。', '一手で二つの狙いを作ると、相手は片方しか防げません。', '序盤は中央付近に置くと、どの方向にも伸ばせます。'],
       ['禁じ手はありますか？', 'ありません。三三や四四も打てる自由なルールで、6つ以上並んでも勝ちです。'],
-      ['2人で遊べますか？', 'はい。「2 players」を選ぶと、1つの画面で交互に打てます。']),
+      ['2人で遊べますか？', 'はい。「2人で対戦」を選ぶと、1つの画面で交互に打てます。']),
     p('zh', '五子棋', '五子棋在线对战：免费人机对弈或双人同屏',
       '免费在线玩五子棋，无需下载或注册。电脑对手有三种难度，也可以两个人在同一屏幕上对弈，手机和电脑都能玩。',
       '五子棋规则简单，变化却很多。在15×15的木纹棋盘上，黑白双方轮流落子，先连成五子者获胜。困难级别的电脑会向前推算好几步。',
       ['黑棋先行，点击交叉点落子。', '棋子落下后不能移动。', '横、竖、斜任意方向先连成五子或更多即获胜。'],
       ['对手出现两端都空的“活三”时要马上防守。', '争取一步棋同时形成两个威胁。', '开局尽量靠近棋盘中心。'],
       ['有禁手规则吗？', '没有。这里采用无禁手规则，黑白双方都可以走双三、双四和长连。'],
-      ['可以两个人玩吗？', '可以。选择“2 players”，在同一屏幕上轮流落子。']),
+      ['可以两个人玩吗？', '可以。选择“双人对战”，在同一屏幕上轮流落子。']),
   ],
   sudoku: [
     p('ja', '数独', '数独（ナンプレ）無料オンライン：初級・中級・上級',

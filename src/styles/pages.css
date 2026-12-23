@@ -513,3 +513,18 @@
 .meta--local .meta__main {
   line-height: 1.75;
 }
+/* Joined scripts must not be letter-spaced. */
+.game-page--local :is(.controls, .player, .crumbs, .section) * {
+  letter-spacing: 0;
+}
+.meta--local .meta__h,
+.game-page--local .crumbs__current {
+  font-family: inherit;
+}
+.meta--local .meta__h {
+  font-size: 16px;
+}
+.game-page--local .crumbs__current {
+  font-family: system-ui, sans-serif;
+  font-size: 13px;
+}

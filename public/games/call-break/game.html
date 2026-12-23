@@ -6,16 +6,17 @@
 <title>Call Break — VOLTARA</title>
 <link rel="canonical" href="https://voltara.dhurta.com/games/call-break/" />
 <script src="../_shared/themes.js"></script>
+<script src="../_shared/i18n.js"></script>
 <link rel="stylesheet" href="../_shared/vt.css" />
 <link rel="stylesheet" href="../_shared/table.css" />
 <style>
   #table { position: absolute; inset: 0; background: radial-gradient(80% 75% at 50% 44%, var(--cloth), var(--cloth2)); overflow: hidden; }
   #table::before { content: ''; position: absolute; left: 50%; top: 43%; width: min(74%, 760px); height: 62%; transform: translate(-50%, -50%); border: 2px solid #e9c37a66; border-radius: 50%; box-shadow: inset 0 0 60px #0004; }
   .pc { transition: transform .3s cubic-bezier(.3, 0, .2, 1); } .pc.can { cursor: pointer; } .pc.can:hover, .pc.can:focus-visible { box-shadow: 0 0 0 3px var(--lime), 0 8px 18px rgba(0, 0, 0, .5); outline: none; } .pc.no { filter: brightness(.62); }
-  .seat { position: absolute; transform: translate(-50%, -50%) !important; padding: 6px 12px 6px 7px; gap: 8px; background: color-mix(in srgb, var(--panel) 88%, transparent); z-index: 3; min-width: 104px; } .seat i { width: 26px; height: 26px; } .seat em { font-size: 15px; }
+  .seat { position: absolute; transform: translate(-50%, -50%) !important; padding: 6px 12px 6px 7px; gap: 8px; background: color-mix(in srgb, var(--panel) 88%, transparent); z-index: 40; min-width: 104px; } .seat i { width: 26px; height: 26px; } .seat em { font-size: 15px; }
   #say { position: absolute; left: 0; right: 0; text-align: center; color: #fff; font-size: 14px; text-shadow: 0 1px 3px #000; pointer-events: none; }
   .bids { display: grid; grid-template-columns: repeat(4, 52px); gap: 8px; justify-content: center; } .bids button { height: 46px; border: 1px solid var(--line2); border-radius: 10px; background: var(--raise); font: 700 18px var(--mono); } .bids button.rec { border-color: var(--lime); color: var(--lime); } .bids button:hover { background: var(--lime); color: var(--ink); }
-  .ask { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); z-index: 8; padding: 16px 18px; border: 1px solid var(--line2); border-radius: 18px; background: var(--panel); text-align: center; box-shadow: 0 20px 50px rgba(0, 0, 0, .5); } .ask p { margin: 0 0 12px; font-size: 14px; }
+  .ask { z-index: 60 !important; position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); z-index: 8; padding: 16px 18px; border: 1px solid var(--line2); border-radius: 18px; background: var(--panel); text-align: center; box-shadow: 0 20px 50px rgba(0, 0, 0, .5); } .ask p { margin: 0 0 12px; font-size: 14px; }
   .sheet { width: 100%; border-collapse: collapse; font-size: 14px; } .sheet th { font-weight: 600; color: var(--muted); padding: 5px 10px; } .sheet td { padding: 5px 10px; font-family: var(--mono); border-top: 1px solid var(--line); } .sheet tr:last-child td { font-weight: 700; color: var(--lime); }
 </style>
 </head>

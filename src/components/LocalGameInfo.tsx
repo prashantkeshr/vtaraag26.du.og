@@ -11,7 +11,6 @@ export function LocalGameInfo({ game, page }: { game: Game; page: LocalPage }) {
         <h1 className="meta__title">{page.name}</h1>
         <p className="meta__tagline">{page.summary}</p>
         <p className="meta__desc">{page.intro}</p>
-        <p className="meta__aka">{t.note}</p>
         <LanguageLinks game={game} current={page.lang} />
         <div className="meta__block">
           <h2 className="meta__h">{t.how}</h2>

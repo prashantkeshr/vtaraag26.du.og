@@ -7,9 +7,11 @@ interface Props {
   slug: string;
   title: string;
   variant?: 'icon' | 'overlay' | 'full';
+  /** Text for the full button, when not in English. */
+  text?: { favorite: string; saved: string };
 }
 
-export function FavoriteButton({ slug, title, variant = 'icon' }: Props) {
+export function FavoriteButton({ slug, title, variant = 'icon', text }: Props) {
   const fav = useIsFavorite(slug);
   const toast = useToast();
   const label = fav ? `Remove ${title} from favorites` : `Add ${title} to favorites`;
@@ -28,7 +30,7 @@ export function FavoriteButton({ slug, title, variant = 'icon' }: Props) {
       }}
     >
       <Heart size={variant === 'full' ? 18 : 16} strokeWidth={2} fill={fav ? 'currentColor' : 'none'} aria-hidden="true" />
-      {variant === 'full' && <span>{fav ? 'Saved' : 'Favorite'}</span>}
+      {variant === 'full' && <span>{fav ? (text?.saved ?? 'Saved') : (text?.favorite ?? 'Favorite')}</span>}
     </button>
   );
 }

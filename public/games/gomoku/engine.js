@@ -44,6 +44,7 @@
       for (var dy = -2; dy < 3 && !ok; dy++) for (var dx = -2; dx < 3; dx++) { var u = x + dx, v = y + dy; if (u >= 0 && v >= 0 && u < N && v < N && b[v * N + u]) { ok = true; break; } }
       if (ok) out.push(i);
     }
+    if (any && !out.length) for (i = 0; i < 225; i++) if (!b[i]) out.push(i); // only far crossings left
     return any ? out : [112];
   }
   function ranked(b, c, w, n) {
@@ -65,7 +66,7 @@
     if (l.length === 1) return l[0].i;
     for (k = 0; k < l.length; k++) if (l[k].a >= 200000) return l[k].i;
     var stop = l.filter(function (m) { return m.d >= 200000; }); if (stop.length) return stop[0].i;
-    if (level === 0) { l = l.slice(0, 6); var t = l.filter(function (m) { return m.v > l[0].v * 0.25; }); return t[Math.random() * t.length | 0].i; }
+    if (level === 0) { l = l.slice(0, 6); var t = l.filter(function (m) { return m.v >= l[0].v * 0.25; }); return t[Math.random() * t.length | 0].i; }
     if (level === 1) { l = l.filter(function (m) { return m.v >= l[0].v * 0.9; }); return l[Math.random() * l.length | 0].i; }
     var best = -1e9, pick = l[0].i;
     l.forEach(function (m) { b[m.i] = c; var v = -search(b, 3 - c, 4, -1e9, -best) + m.v * 0.001; b[m.i] = 0; if (v > best) { best = v; pick = m.i; } });

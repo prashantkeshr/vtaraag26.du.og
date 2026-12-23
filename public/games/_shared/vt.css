@@ -327,3 +327,15 @@ button {
     letter-spacing: 0.08em;
   }
 }
+
+/* ── Other languages (i18n.js) ─────────────────────────────── */
+/* Spaced letters break joined scripts, and each script needs its own font. */
+html[data-lang] :is(.vt-app, .vt-themes) * { letter-spacing: 0 !important; }
+html:is([data-lang='hi'], [data-lang='ne'], [data-lang='zh'], [data-lang='ja'], [data-lang='ar'], [data-lang='fa']) .vt-title { line-height: 1.3; }
+/* Boards keep their left-to-right layout; each line of text finds its own direction. */
+html:is([data-lang='ar'], [data-lang='fa']) .vt-app :is(b, span, p, h1, small, button, .msg, .vt-eyebrow, .vt-hint, .box) { unicode-bidi: plaintext; }
+/* The Latin label font has no other scripts, and its fallbacks are thin and small. */
+html[data-lang]:not([data-lang='tr'], [data-lang='es']) { --mono: system-ui, 'Segoe UI', 'Nirmala UI', 'Noto Sans', sans-serif; }
+html[data-lang]:not([data-lang='tr'], [data-lang='es']) :is(.vt-stat b, .vt-eyebrow) { font-size: 12px; line-height: 1.25; }
+html[data-lang] .seat :is(b, small) { line-height: 1.2; }
+html[data-lang] :is(.msg, .vt-msg, .vt-sub, #say) { text-wrap: balance; }

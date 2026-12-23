@@ -8,6 +8,7 @@ import { useOnline } from '../hooks/useOnline';
 import { usePlayerSize } from '../hooks/usePlayerSize';
 import { asset } from '../lib/format';
 import { store } from '../lib/storage';
+import { langs, type LocalPage } from '../data/games/local';
 import type { Game } from '../types/game';
 import { AdSlot } from './AdSlot';
 import { GameArt } from './GameArt';
@@ -27,13 +28,15 @@ const ALLOW = 'fullscreen; gamepad; autoplay';
 
 interface Props {
   game: Game;
+  /** Set on pages in another language: the game and its buttons follow it. */
+  local?: LocalPage;
   focus: boolean;
   onFocusChange: (focus: boolean) => void;
   onStarted: () => void;
   onReport: () => void;
 }
 
-export function GamePlayer({ game, focus, onFocusChange, onStarted, onReport }: Props) {
+export function GamePlayer({ game, local, focus, onFocusChange, onStarted, onReport }: Props) {
   const { prefs } = useLocalState();
   const online = useOnline();
   const toast = useToast();
@@ -43,7 +46,9 @@ export function GamePlayer({ game, focus, onFocusChange, onStarted, onReport }: 
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
   const canEmbed = game.type === 'LOCAL' || (game.type === 'IFRAME' && game.embedAllowed);
-  const src = game.url ? asset(game.url) : null;
+  const labels = local && langs[local.lang].ui;
+  const title = local?.name ?? game.title;
+  const src = game.url ? asset(game.url) + (local && game.type === 'LOCAL' ? `?lang=${local.lang}` : '') : null;
 
   const [phase, setPhase] = useState<Phase>(canEmbed && prefs.autoStart ? 'checking' : 'poster');
   const [attempt, setAttempt] = useState(0);
@@ -196,11 +201,11 @@ export function GamePlayer({ game, focus, onFocusChange, onStarted, onReport }: 
       {focus && (
         <div className="player__focusbar">
           <button type="button" className="btn btn--ghost btn--sm" onClick={() => onFocusChange(false)}>
-            <ArrowLeft size={16} aria-hidden="true" /> EXIT
+            <ArrowLeft size={16} aria-hidden="true" /> {labels?.exit ?? 'EXIT'}
           </button>
-          <span className="player__focustitle">{game.title}</span>
+          <span className="player__focustitle">{title}</span>
           <button type="button" className="btn btn--ghost btn--sm" onClick={toggleFullscreen}>
-            {fs.active ? <Minimize size={16} aria-hidden="true" /> : <Maximize size={16} aria-hidden="true" />} FULLSCREEN
+            {fs.active ? <Minimize size={16} aria-hidden="true" /> : <Maximize size={16} aria-hidden="true" />} {labels?.fullscreen ?? 'FULLSCREEN'}
           </button>
         </div>
       )}
@@ -218,7 +223,7 @@ export function GamePlayer({ game, focus, onFocusChange, onStarted, onReport }: 
               key={`${game.slug}-${attempt}`}
               ref={iframeRef}
               src={src!}
-              title={`${game.title} — game`}
+              title={`${title} — VOLTARA`}
               className={`player__iframe${phase === 'ready' || phase === 'slow' ? ' is-visible' : ''}`}
               sandbox={SANDBOX}
               allow={ALLOW}
@@ -229,11 +234,11 @@ export function GamePlayer({ game, focus, onFocusChange, onStarted, onReport }: 
 
           {(phase === 'checking' || phase === 'loading') && (
             <div className="player__overlay">
-              <LoadingState label="INITIALIZING GAME" />
+              <LoadingState label={labels?.loading ?? 'INITIALIZING GAME'} />
             </div>
           )}
 
-          {phase === 'poster' && <Poster game={game} canEmbed={canEmbed} blockedOffline={blockedOffline} onPlay={start} onOpen={openExternal} />}
+          {phase === 'poster' && <Poster game={game} local={local} canEmbed={canEmbed} blockedOffline={blockedOffline} onPlay={start} onOpen={openExternal} />}
 
           {phase === 'slow' && (
             <div className="player__notice" role="status">
@@ -315,6 +320,7 @@ export function GamePlayer({ game, focus, onFocusChange, onStarted, onReport }: 
       {!focus && (
         <GameControls
           game={game}
+          labels={labels}
           canEmbed={Boolean(canEmbed)}
           running={phase !== 'poster'}
           fullscreenActive={fs.active}
@@ -329,7 +335,7 @@ export function GamePlayer({ game, focus, onFocusChange, onStarted, onReport }: 
   );
 }
 
-function Poster({ game, canEmbed, blockedOffline, onPlay, onOpen }: { game: Game; canEmbed: boolean | null; blockedOffline: boolean; onPlay: () => void; onOpen: () => void }) {
+function Poster({ game, local, canEmbed, blockedOffline, onPlay, onOpen }: { game: Game; local?: LocalPage; canEmbed: boolean | null; blockedOffline: boolean; onPlay: () => void; onOpen: () => void }) {
   const soon = game.type === 'COMING_SOON';
   return (
     <div className="poster">
@@ -337,8 +343,8 @@ function Poster({ game, canEmbed, blockedOffline, onPlay, onOpen }: { game: Game
       <div className="poster__scrim" />
       <div className="poster__content">
         <p className="eyebrow">{soon ? 'In development' : game.source === 'original' ? 'VOLTARA Original' : 'Third-party game'}</p>
-        <h2 className="poster__title">{game.title}</h2>
-        <p className="poster__tagline">{game.tagline}</p>
+        <h2 className="poster__title">{local?.name ?? game.title}</h2>
+        <p className="poster__tagline">{local?.summary ?? game.tagline}</p>
         {soon ? (
           <div className="poster__actions">
             <span className="chip chip--soon">COMING SOON</span>
@@ -355,7 +361,7 @@ function Poster({ game, canEmbed, blockedOffline, onPlay, onOpen }: { game: Game
         ) : canEmbed ? (
           <div className="poster__actions">
             <button type="button" className="btn btn--primary btn--xl" onClick={onPlay} autoFocus>
-              <Play size={20} fill="currentColor" strokeWidth={0} aria-hidden="true" /> PLAY NOW
+              <Play size={20} fill="currentColor" strokeWidth={0} aria-hidden="true" /> {local ? langs[local.lang].ui.play : 'PLAY NOW'}
             </button>
           </div>
         ) : (

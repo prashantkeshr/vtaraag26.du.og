@@ -63,7 +63,7 @@ function localBody(g: Game, l: LocalPage): string {
   return [
     `<article dir="${t.dir}"><h1>${esc(l.name)}</h1><p>${esc(l.summary)}</p>`,
     g.thumbnail ? `<img src="/${g.thumbnail}" alt="${esc(l.name)}" width="800" height="500" />` : '',
-    `<p>${esc(l.intro)}</p><p>${esc(t.note)}</p>`,
+    `<p>${esc(l.intro)}</p>`,
     `<h2>${esc(t.how)}</h2><ol>${li(l.how)}</ol><h2>${esc(t.tips)}</h2><ul>${li(l.tips)}</ul>`,
     `<h2>${esc(t.faq)}</h2>${l.faq.map((f) => `<h3>${esc(f.q)}</h3><p>${esc(f.a)}</p>`).join('')}</article>`,
     langLinks(g, l.lang),

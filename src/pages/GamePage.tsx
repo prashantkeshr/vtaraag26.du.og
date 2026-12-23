@@ -91,7 +91,7 @@ export default function GamePage() {
   const related = relatedGames(game, 6);
 
   return (
-    <div className="game-page">
+    <div className={`game-page${local ? ' game-page--local' : ''}`}>
       <nav className="game-bar" aria-label="Breadcrumb">
         <ol className="crumbs">
           <li>
@@ -113,7 +113,7 @@ export default function GamePage() {
         <FavoriteButton slug={game.slug} title={game.title} />
       </nav>
 
-      <GamePlayer key={game.slug} game={game} focus={focus} onFocusChange={setFocus} onStarted={onStarted} onReport={() => setReportOpen(true)} />
+      <GamePlayer key={`${game.slug}-${local?.lang ?? 'en'}`} game={game} local={local} focus={focus} onFocusChange={setFocus} onStarted={onStarted} onReport={() => setReportOpen(true)} />
 
       <div className="game-page__below">
         <AdSlot id="game-below" size="leaderboard" className="ad--inline ad--below-player" />

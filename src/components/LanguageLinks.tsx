@@ -10,7 +10,7 @@ export function LanguageLinks({ game, current }: { game: Game; current: string }
   if (!list) return null;
   const all = [{ lang: 'en', label: 'English', to: gameUrl(game.slug) }, ...list.map((l) => ({ lang: l.lang as string, label: langs[l.lang].label, to: localUrl(game.slug, l.lang) }))];
   return (
-    <nav className="lang-links" aria-label="Languages" dir="ltr">
+    <nav className="lang-links" aria-label="Languages">
       <Languages size={16} aria-hidden="true" />
       {all
         .filter((l) => l.lang !== current)
