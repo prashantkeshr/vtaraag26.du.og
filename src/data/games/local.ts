@@ -48,7 +48,7 @@ export const langs: Record<LocalLang, LangInfo> = {
 export const otherNames: Record<string, [name: string, language: string][]> = {
   carrom: [['कैरम', 'Hindi'], ['ক্যারম', 'Bengali'], ['கேரம்', 'Tamil'], ['کیرم', 'Urdu']],
   ludo: [['लूडो', 'Hindi'], ['লুডু', 'Bengali'], ['لوڈو', 'Urdu'], ['Parchís', 'Spanish relative']],
-  'snakes-and-ladders': [['साँप सीढ़ी', 'Hindi'], ['সাপ লুডু', 'Bengali'], ['சொர்க்கவாசல் பரமபதம்', 'Tamil tradition'], ['Moksha Patam', 'historic name']],
+  'snakes-and-ladders': [['साँप सीढ़ी', 'Hindi'], ['সাপ লুডু', 'Bengali'], ['பரமபதம்', 'Tamil'], ['Moksha Patam', 'historic name']],
   'call-break': [['कलब्रेक', 'Nepali'], ['कॉल ब्रेक', 'Hindi'], ['কল ব্রেক', 'Bengali'], ['Lakdi', 'regional name']],
   chess: [['शतरंज', 'Hindi'], ['Ajedrez', 'Spanish'], ['شطرنج', 'Persian'], ['Satranç', 'Turkish']],
   'mahjong-solitaire': [['麻将连连看', 'Chinese'], ['麻雀ソリティア', 'Japanese'], ['Shanghai solitaire', 'common name']],

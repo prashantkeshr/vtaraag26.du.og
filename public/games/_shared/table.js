@@ -15,7 +15,8 @@
       var r = stage.getBoundingClientRect(); if (r.width < 40) return;
       var a = size(r.width - (o.side || 262) - pad * 2, r.height - pad * 2, o.ratio);
       var tr = o.tallRatio && r.height > r.width ? o.tallRatio : o.ratio;
-      var b = size(r.width - pad * 1.4, r.height - (o.below || 150) - pad * 1.4, tr);
+      var cs = getComputedStyle(play.parentNode), edge = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) || 0;
+      var b = size(r.width - Math.max(pad * 1.4, edge), r.height - (o.below || 150) - pad * 1.4, tr);
       var tall = b[0] * b[1] > a[0] * a[1], s = tall ? b : a;
       play.classList.toggle('tall', tall);
       play.style.setProperty('--w', s[0] + 'px'); play.style.setProperty('--h', s[1] + 'px');
