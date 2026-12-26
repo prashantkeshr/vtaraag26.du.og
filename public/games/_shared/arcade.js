@@ -49,7 +49,7 @@
       if (VT.reducedMotion) n = Math.min(n || 10, 4);
       for (var i = 0; i < (n || 10) && parts.length < 160; i++) { var a = Math.random() * 6.283, s = (v || 150) * VT.rand(0.25, 1), m = VT.rand(0.3, 0.7); parts.push({ x: x, y: y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, g: g === undefined ? 320 : g, l: m, m: m, r: VT.rand(2, 5), c: Array.isArray(c) ? c[i % c.length] : c }); }
     };
-    A.pop = function (x, y, t, c, s) { pops.push({ x: x, y: y, t: t, c: c || '#fff', s: s || 22, l: 0.8 }); };
+    A.pop = function (x, y, t, c, s) { pops.push({ x: x, y: y, t: say(t), c: c || '#fff', s: s || 22, l: 0.8 }); };
     A.shake = function (n) { if (!VT.reducedMotion) shake = Math.max(shake, n); };
     A.at = function (e) { var r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / A.k, y: (e.clientY - r.top) / A.k }; };
     /** fn(point, event) for presses while the game is live. */
@@ -96,11 +96,14 @@
     return A;
   };
 
+  /** Canvas text never reaches the page, so it is translated here (see i18n.js). */
+  function say(t) { return window.VTLang && typeof t === 'string' && /[A-Za-z]{2}/.test(t) ? VTLang.tr(t) : t; }
+
   /** Shared drawing helpers. */
   AK.disc = function (c, x, y, r, fill) { c.fillStyle = fill; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); };
   AK.rr = function (c, x, y, w, h, r, fill) { c.fillStyle = fill; c.beginPath(); c.roundRect(x, y, w, h, r); c.fill(); };
   AK.poly = function (c, pts, fill) { c.fillStyle = fill; c.beginPath(); pts.forEach(function (p, i) { if (i) c.lineTo(p[0], p[1]); else c.moveTo(p[0], p[1]); }); c.closePath(); c.fill(); };
-  AK.text = function (c, t, x, y, size, col, weight) { c.font = (weight || 600) + ' ' + size + 'px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = col; c.fillText(t, x, y); };
+  AK.text = function (c, t, x, y, size, col, weight) { c.font = (weight || 600) + ' ' + size + 'px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = col; c.fillText(say(t), x, y); };
   AK.wood = function (c, x, y, w, h, r, a, b) { AK.rr(c, x, y, w, h, r, a); c.save(); c.beginPath(); c.roundRect(x, y, w, h, r); c.clip(); c.strokeStyle = b; c.lineWidth = 2; c.beginPath(); for (var i = 0; i * 13 < h + 30; i++) { var q = y + i * 13; c.moveTo(x, q); c.bezierCurveTo(x + w * 0.3, q - 8, x + w * 0.65, q + 10, x + w, q - 3); } c.stroke(); c.restore(); };
   /** A vertical gradient, rebuilt only when the height changes. */
   AK.sky = function (stops) { var h0 = 0, g = null; return function (c, w, h) { if (h !== h0) { h0 = h; g = c.createLinearGradient(0, 0, 0, h); stops.forEach(function (s, i) { g.addColorStop(i / (stops.length - 1), s); }); } c.fillStyle = g; c.fillRect(-20, -20, w + 40, h + 40); }; };

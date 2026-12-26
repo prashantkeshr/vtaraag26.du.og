@@ -299,7 +299,7 @@ export const gameContent: Record<string, GameContent> = {
     ['Can a colour appear twice?', 'Not on Easy. On Classic and Hard it can.'],
     ['Can I play it colour-blind?', 'Yes. Every peg has a letter.']),
   'bagh-chal': c('Bagh Chal Online: Tiger and Goat Game',
-    ['Goats: fill the edges first, where they can’t be jumped.', 'Goats: always keep another goat behind the one next to a tiger.', 'Tigers: stay near the centre and keep apart.'],
+    ['Goats: fill the edges first, where tigers can jump from fewer directions.', 'Goats: always keep another goat behind the one next to a tiger.', 'Tigers: stay near the centre and keep apart.'],
     ['Where does Bagh-Chal come from?', 'It is a traditional game from Nepal. The name means tiger’s move.'],
     ['Can the game be a draw?', 'Yes. If the same position comes up three times after all goats are placed, it is a draw.']),
   'nine-mens-morris': c('Nine Men’s Morris Online: Play vs Computer',
