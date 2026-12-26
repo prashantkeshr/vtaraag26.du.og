@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en" data-voltara-game data-vt-scene data-vt-theme="felt">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Maze Escape — VOLTARA</title>
+<link rel="canonical" href="https://voltara.dhurta.com/games/maze-escape/" />
+<script src="../_shared/themes.js"></script>
+<link rel="stylesheet" href="../_shared/vt.css" />
+<link rel="stylesheet" href="../_shared/table.css" />
+<style>
+
+</style>
+</head>
+<body>
+<div class="vt-app">
+  <div class="vt-hud" id="hud">
+
+  </div>
+  <div class="vt-stage" id="stage">
+    <canvas class="vt-canvas" id="c" role="img" aria-label="Maze Escape game area"></canvas>
+    <div class="vt-overlay" id="ov" hidden></div>
+  </div>
+</div>
+<script src="../_shared/vt.js"></script>
+<script src="../_shared/table.js"></script>
+<script src="../_shared/arcade.js"></script>
+<script>
+(function () {
+  var s, D = [[0, -1], [1, 0], [0, 1], [-1, 0]], bg = AK.sky(['#1d4d3a', '#123327']);
+  var A = AK({ w: 380, h: 440, title: 'Maze Escape', eyebrow: 'New maze every time', sub: 'Swipe to run down a corridor, or drag your finger along the path. Reach the door. Each maze is bigger than the last, and every one has exactly one route.', hint: 'Arrow keys or swipe',
+    options: [{ label: 'Start small', arg: 1 }, { label: 'Medium', arg: 6 }, { label: 'Large', arg: 12 }], best: 'level', hud: [['Maze', function () { return s.lv; }], ['Time', function () { return Math.floor(s.t) + 's'; }], ['Best', function () { return VT.getBest('level') || '–'; }]],
+    reset: function (l) { s = { lv: l }; build(); },
+    update: function (dt) {
+      s.t += dt; if (s.won) { s.won -= dt; if (s.won <= 0) { s.lv++; build(); } return; }
+      var q = s.path[0]; if (q) { var dx = q[0] - s.x, dy = q[1] - s.y, m = Math.min(Math.hypot(dx, dy), dt * 13), d = Math.hypot(dx, dy); if (d <= m + 1e-6) { s.x = q[0]; s.y = q[1]; s.path.shift(); mark(q); if (q[0] === s.w - 1 && q[1] === s.h - 1) win(); } else { s.x += dx / d * m; s.y += dy / d * m; } }
+      else { var k = VT.keys.has('ArrowUp') || VT.keys.has('KeyW') ? 0 : VT.keys.has('ArrowRight') || VT.keys.has('KeyD') ? 1 : VT.keys.has('ArrowDown') || VT.keys.has('KeyS') ? 2 : VT.keys.has('ArrowLeft') || VT.keys.has('KeyA') ? 3 : -1; if (k >= 0) step(k); }
+      if (VT.preview && !s.pv) { s.pv = 1; s.path = solve(0, 0, s.w - 1, s.h - 1).slice(0, 26); }
+    }, size: function () { if (s && s.m && !s.won && (A.W > A.H) !== s.wide && s.trail.length < 2) build(); }, draw: draw });
+  function build() {
+    var n = 7 + Math.min(16, s.lv), r = VT.clamp(A.W / A.H, 0.6, 1.7); s.wide = A.W > A.H; s.w = Math.max(5, Math.round(n * Math.sqrt(r))); s.h = Math.max(5, Math.round(n / Math.sqrt(r)));
+    var W = s.w, H = s.h; s.m = Array.from({ length: W * H }, function () { return [1, 1, 1, 1]; }); var seen = [], st = [[VT.randInt(0, W - 1), VT.randInt(0, H - 1)]]; seen[st[0][1] * W + st[0][0]] = 1;
+    while (st.length) { var c = st[st.length - 1], o = [0, 1, 2, 3].filter(function (d) { var x = c[0] + D[d][0], y = c[1] + D[d][1]; return x >= 0 && y >= 0 && x < W && y < H && !seen[y * W + x]; }); if (!o.length) { st.pop(); continue; } var d = o[VT.randInt(0, o.length - 1)], x = c[0] + D[d][0], y = c[1] + D[d][1]; s.m[c[1] * W + c[0]][d] = 0; s.m[y * W + x][(d + 2) % 4] = 0; seen[y * W + x] = 1; st.push([x, y]); }
+    s.x = s.y = 0; s.path = []; s.trail = [[0, 0]]; s.t = 0; s.won = 0;
+  }
+  function open(x, y, d) { return !s.m[y * s.w + x][d]; }
+  function solve(x0, y0, x1, y1) { var W = s.w, from = {}, q = [[x0, y0]]; from[y0 * W + x0] = -1; while (q.length) { var c = q.shift(); if (c[0] === x1 && c[1] === y1) break; for (var d = 0; d < 4; d++) if (open(c[0], c[1], d)) { var x = c[0] + D[d][0], y = c[1] + D[d][1]; if (from[y * W + x] === undefined) { from[y * W + x] = c; q.push([x, y]); } } } var p = [], z = [x1, y1]; while (z && z !== -1 && !(z[0] === x0 && z[1] === y0)) { p.unshift(z); z = from[z[1] * W + z[0]]; } return p; }
+  function here() { var q = s.path.length ? s.path[s.path.length - 1] : [s.x, s.y]; return [Math.round(q[0]), Math.round(q[1])]; }
+  function step(d) { var q = here(); if (open(q[0], q[1], d)) { s.path.push([q[0] + D[d][0], q[1] + D[d][1]]); VT.beep(300, 0.02, 'sine', 0.03); } }
+  function run(d) { if (s.won || s.path.length > 60) return; var q = here(), n = 0; while (open(q[0], q[1], d)) { q = [q[0] + D[d][0], q[1] + D[d][1]]; s.path.push(q); n++; var ex = [0, 1, 2, 3].filter(function (e) { return open(q[0], q[1], e); }); if (ex.length > 2 || (q[0] === s.w - 1 && q[1] === s.h - 1)) break; if (ex.length === 2 && !open(q[0], q[1], d)) d = ex.filter(function (e) { return e !== (d + 2) % 4; })[0]; } VT.beep(n ? 340 : 160, 0.04, 'sine', 0.05); }
+  function mark(q) { var i = s.trail.findIndex(function (t) { return t[0] === q[0] && t[1] === q[1]; }); if (i >= 0) s.trail.length = i + 1; else s.trail.push(q); }
+  function win() { if (VT.preview) return; s.won = 1; s.path = []; VT.submit(s.lv, { key: 'level' }); var G = geo(); A.burst(G.x + (s.x + 0.5) * G.u, G.y + (s.y + 0.5) * G.u, ['#ffd84a', '#fff', '#7ee2a8'], 34, 260); A.pop(A.W / 2, A.H / 2, 'Out in ' + Math.ceil(s.t) + 's', '#ffe27a', 34); [523, 659, 784].forEach(function (f, i) { setTimeout(function () { VT.beep(f, 0.16, 'triangle', 0.08); }, i * 90); }); VT.buzz(25); }
+  function geo() { var u = Math.min((A.W - 28) / s.w, (A.H - 28) / s.h); return { u: u, x: (A.W - u * s.w) / 2, y: (A.H - u * s.h) / 2 }; }
+  function draw(c) {
+    var G = geo(), u = G.u, t = u * 0.24; bg(c, A.W, A.H); AK.rr(c, G.x - 9, G.y - 9, u * s.w + 18, u * s.h + 18, 12, '#2f8a4c'); AK.rr(c, G.x, G.y, u * s.w, u * s.h, 3, '#f0dfb4');
+    c.strokeStyle = 'rgba(224,122,60,.55)'; c.lineWidth = u * 0.24; c.beginPath(); s.trail.concat([[s.x, s.y]]).forEach(function (q, i) { var x = G.x + (q[0] + 0.5) * u, y = G.y + (q[1] + 0.5) * u; if (i) c.lineTo(x, y); else c.moveTo(x, y); }); c.stroke();
+    [['#1c5a33', t * 0.22, t], ['#46b066', 0, t * 0.82]].forEach(function (l) { c.strokeStyle = l[0]; c.lineWidth = l[2]; c.beginPath(); for (var y = 0; y < s.h; y++) for (var x = 0; x < s.w; x++) { var m = s.m[y * s.w + x], X = G.x + x * u, Y = G.y + y * u + l[1]; if (m[0]) { c.moveTo(X, Y); c.lineTo(X + u, Y); } if (m[3]) { c.moveTo(X, Y); c.lineTo(X, Y + u); } if (y === s.h - 1 && m[2]) { c.moveTo(X, Y + u); c.lineTo(X + u, Y + u); } if (x === s.w - 1 && m[1]) { c.moveTo(X + u, Y); c.lineTo(X + u, Y + u); } } c.stroke(); });
+    var ex = G.x + (s.w - 0.5) * u, ey = G.y + (s.h - 0.5) * u; AK.disc(c, ex, ey, u * (0.42 + Math.sin(A.t * 4) * 0.04), 'rgba(255,216,74,.4)'); c.fillStyle = '#8a4b23'; c.beginPath(); c.arc(ex, ey - u * 0.06, u * 0.2, Math.PI, 0); c.lineTo(ex + u * 0.2, ey + u * 0.26); c.lineTo(ex - u * 0.2, ey + u * 0.26); c.fill(); AK.disc(c, ex + u * 0.1, ey + u * 0.06, u * 0.035, '#ffd84a');
+    var X = G.x + (s.x + 0.5) * u, Y = G.y + (s.y + 0.5) * u, r = u * 0.29; AK.disc(c, X, Y + r * 0.3, r, 'rgba(60,40,10,.25)'); AK.disc(c, X, Y, r, '#b93f1c'); AK.disc(c, X, Y - r * 0.08, r * 0.86, '#ff7a45'); AK.disc(c, X - r * 0.3, Y - r * 0.15, r * 0.24, '#fff'); AK.disc(c, X + r * 0.3, Y - r * 0.15, r * 0.24, '#fff'); AK.disc(c, X - r * 0.26, Y - r * 0.12, r * 0.12, '#1b1b22'); AK.disc(c, X + r * 0.34, Y - r * 0.12, r * 0.12, '#1b1b22');
+  }
+  var g = null; A.down(function (p, e) { g = { id: e.pointerId, x: p.x, y: p.y, on: false }; });
+  window.addEventListener('pointermove', function (e) {
+    if (!g || e.pointerId !== g.id || !A.live() || s.won) return; var p = A.at(e), G = geo(), cx = Math.floor((p.x - G.x) / G.u), cy = Math.floor((p.y - G.y) / G.u), h = here();
+    // Dragging along the corridor: follow only nearby cells, so a finger cannot jump a wall.
+    if (!g.sw && cx >= 0 && cy >= 0 && cx < s.w && cy < s.h && (g.on || Math.hypot(g.x - G.x - (s.x + 0.5) * G.u, g.y - G.y - (s.y + 0.5) * G.u) < G.u * 1.2)) { g.on = true; if (cx !== h[0] || cy !== h[1]) { var q = solve(h[0], h[1], cx, cy); if (q.length && q.length < 5) s.path = s.path.concat(q); } return; }
+    var dx = p.x - g.x, dy = p.y - g.y; if (Math.max(Math.abs(dx), Math.abs(dy)) > 22) { g.sw = true; run(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 3) : dy > 0 ? 2 : 0); g.x = p.x; g.y = p.y; g.wait = true; }
+  });
+  ['pointerup', 'pointercancel'].forEach(function (t) { window.addEventListener(t, function () { g = null; }); });
+  A.boot();
+})();
+</script>
+</body>
+</html>

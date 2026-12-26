@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en" data-voltara-game data-vt-scene data-vt-theme="candy">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Mole Tap — VOLTARA</title>
+<link rel="canonical" href="https://voltara.dhurta.com/games/mole-tap/" />
+<script src="../_shared/themes.js"></script>
+<link rel="stylesheet" href="../_shared/vt.css" />
+<link rel="stylesheet" href="../_shared/table.css" />
+<style>
+
+</style>
+</head>
+<body>
+<div class="vt-app">
+  <div class="vt-hud" id="hud">
+
+  </div>
+  <div class="vt-stage" id="stage">
+    <canvas class="vt-canvas" id="c" role="img" aria-label="Mole Tap game area"></canvas>
+    <div class="vt-overlay" id="ov" hidden></div>
+  </div>
+</div>
+<script src="../_shared/vt.js"></script>
+<script src="../_shared/table.js"></script>
+<script src="../_shared/arcade.js"></script>
+<script>
+(function () {
+  var s, sky = AK.sky(['#8fd6ff', '#d9f3ff', '#c8ec9a']);
+  var A = AK({ w: 400, h: 520, title: 'Mole Tap', sub: 'Bop the moles before they duck. Hard hats take two hits, golden moles are worth five, and hedgehogs cost you time.', hint: 'Tap, click, or use keys 1 to 9',
+    hud: [['Time', function () { return Math.ceil(Math.max(0, s.time)); }], ['Combo', function () { return '×' + mult(); }]], score: function () { return s.score; },
+    reset: function () { s = { score: 0, time: 60, h: [], wait: 0.4, run: 0, hits: 0, miss: 0, bop: null }; for (var i = 0; i < 9; i++) s.h.push({ up: 0, t: 0, k: null }); },
+    update: function (dt) {
+      s.time -= dt; if (s.time <= 0 && !VT.preview) return A.end('Time’s up', [['Hits', s.hits], ['Accuracy', s.hits + s.miss ? Math.round(s.hits / (s.hits + s.miss) * 100) + '%' : '–']]);
+      var p = 1 - s.time / 60; s.wait -= dt; if (s.wait <= 0) { s.wait = VT.rand(0.75, 1.05) * (1 - p * 0.5) * (VT.preview ? 0.35 : 1); pop(p); if (Math.random() < 0.15 + p * 0.4) pop(p); }
+      if (s.bop) { s.bop.t -= dt; if (s.bop.t <= 0) s.bop = null; }
+      s.h.forEach(function (h) { if (!h.k) return; h.sh = Math.max(0, (h.sh || 0) - dt); if (h.hit) { h.t -= dt; if (h.t < 0.12) h.up = Math.max(0, h.t / 0.12); if (h.t <= 0) h.k = null; return; } h.t += dt; h.up = h.t < 0.13 ? h.t / 0.13 : h.t > h.stay ? Math.max(0, 1 - (h.t - h.stay) / 0.15) : 1; if (h.t > h.stay + 0.15) { if (h.k !== 'hog') s.run = 0; h.k = null; } });
+    }, draw: draw });
+  function mult() { return Math.min(5, 1 + (s.run / 5 | 0)); }
+  function pop(p) { var f = s.h.filter(function (h) { return !h.k; }); if (f.length < 4) return; var h = f[VT.randInt(0, f.length - 1)], r = Math.random(); h.k = r < 0.07 ? 'gold' : r < 0.07 + 0.08 + p * 0.1 ? 'hog' : r < 0.3 + p * 0.12 ? 'hat' : 'mole'; h.t = 0; h.hit = false; h.hp = h.k === 'hat' ? 2 : 1; h.stay = (h.k === 'gold' ? 0.65 : h.k === 'hat' ? 1.35 : 1.05) * (1 - p * 0.4); }
+  function geo(i) { var w = Math.min(A.W, A.H * 0.95), g = w / 3.1; return [A.W / 2 + (i % 3 - 1) * g, A.H * 0.36 + (i / 3 | 0) * Math.min(g * 1.02, A.H * 0.225), Math.min(g * 0.38, A.H * 0.088)]; }
+  function bop(i) {
+    var h = s.h[i], q = geo(i); s.bop = { i: i, t: 0.16 }; if (!h.k || h.hit || h.up < 0.3) { s.miss++; s.run = 0; return VT.beep(170, 0.05, 'triangle', 0.05); }
+    if (h.k === 'hog') { s.time -= 5; s.run = 0; h.hit = true; h.t = 0.3; A.pop(q[0], q[1] - 70, '−5 seconds', '#ff8f8f'); A.shake(7); VT.buzz(35); return VT.beep(130, 0.25, 'sawtooth', 0.07); }
+    s.hits++; s.run++; VT.buzz(10); if (--h.hp) { h.sh = 0.15; h.stay += 0.35; A.burst(q[0], q[1] - 50, '#ffd84a', 6); return VT.beep(620, 0.05, 'square', 0.05); }
+    var v = (h.k === 'gold' ? 5 : h.k === 'hat' ? 2 : 1) * mult(); s.score += v; h.hit = true; h.t = 0.32; A.pop(q[0], q[1] - 78, '+' + v, h.k === 'gold' ? '#ffe27a' : '#fff', 26); A.burst(q[0], q[1] - 46, h.k === 'gold' ? ['#ffd84a', '#fff'] : ['#8a5a3a', '#fff'], 10); VT.beep(360 + mult() * 60, 0.08, 'triangle', 0.09);
+  }
+  function animal(c, h, r) {
+    var gold = h.k === 'gold', b = gold ? '#f2b10c' : h.k === 'hog' ? '#8b7a6b' : '#8a5a3a', l = gold ? '#ffe08a' : h.k === 'hog' ? '#f0d9bd' : '#d9ad84'; if (h.sh) c.translate(Math.sin(h.sh * 90) * 4, 0);
+    if (h.k === 'hog') { c.fillStyle = '#4d3f36'; for (var i = -5; i < 6; i++) { var a = i * 0.27; AK.poly(c, [[Math.sin(a - 0.16) * r * 0.9, -r * 1.05 - Math.cos(a - 0.16) * r * 0.8], [Math.sin(a) * r * 1.35, -r * 1.05 - Math.cos(a) * r * 1.25], [Math.sin(a + 0.16) * r * 0.9, -r * 1.05 - Math.cos(a + 0.16) * r * 0.8]], '#4d3f36'); } }
+    AK.rr(c, -r * 0.82, -r * 1.85, r * 1.64, r * 2.6, r * 0.8, b); c.fillStyle = l; c.beginPath(); c.ellipse(0, -r * 0.72, r * 0.52, r * 0.44, 0, 0, 7); c.fill(); c.beginPath(); c.ellipse(0, -r * 0.98, r * 0.19, r * 0.14, 0, 0, 7); c.fillStyle = '#e8717c'; c.fill();
+    if (h.hit) { c.strokeStyle = '#2a1710'; c.lineWidth = 3; c.beginPath(); [-1, 1].forEach(function (d) { var x = d * r * 0.36, y = -r * 1.28; c.moveTo(x - 5, y - 5); c.lineTo(x + 5, y + 5); c.moveTo(x + 5, y - 5); c.lineTo(x - 5, y + 5); }); c.stroke(); } else [-1, 1].forEach(function (d) { AK.disc(c, d * r * 0.36, -r * 1.28, r * 0.14, '#2a1710'); AK.disc(c, d * r * 0.36 + 1.5, -r * 1.33, r * 0.05, '#fff'); });
+    if (h.k !== 'hog') { AK.rr(c, -r * 0.16, -r * 0.7, r * 0.15, r * 0.22, 2, '#fff'); AK.rr(c, r * 0.02, -r * 0.7, r * 0.15, r * 0.22, 2, '#fff'); }
+    if (h.k === 'hat' && h.hp > 1) { c.fillStyle = '#f2b10c'; c.beginPath(); c.arc(0, -r * 1.5, r * 0.8, Math.PI, 0); c.fill(); AK.rr(c, -r, -r * 1.58, r * 2, r * 0.2, 5, '#d18f00'); AK.rr(c, -r * 0.13, -r * 2.3, r * 0.26, r * 0.75, 4, '#ffd75c'); }
+  }
+  function draw(c) {
+    sky(c, A.W, A.H); c.fillStyle = '#7fcf5e'; c.beginPath(); c.ellipse(A.W * 0.25, A.H * 0.3, A.W * 0.5, 80, 0, 0, 7); c.ellipse(A.W * 0.85, A.H * 0.32, A.W * 0.45, 90, 0, 0, 7); c.fill(); c.fillStyle = '#6cbf4e'; c.fillRect(-20, A.H * 0.27, A.W + 40, A.H);
+    c.fillStyle = 'rgba(255,255,255,.75)'; [[0.2, 40], [0.62, 70], [0.9, 34]].forEach(function (q) { c.beginPath(); c.ellipse(q[0] * A.W, q[1], 38, 12, 0, 0, 7); c.ellipse(q[0] * A.W + 12, q[1] - 9, 20, 13, 0, 0, 7); c.fill(); }); c.fillStyle = '#5aa93f'; for (var i = 0; i < 46; i++) c.fillRect((i * 83.7) % A.W, A.H * 0.3 + (i * 61.3) % (A.H * 0.7), 3, 8);
+    s.h.forEach(function (h, i) {
+      var q = geo(i), r = q[2]; c.fillStyle = '#a8703f'; c.beginPath(); c.ellipse(q[0], q[1] + 4, r * 1.42, r * 0.6, 0, 0, 7); c.fill(); c.fillStyle = '#3d2413'; c.beginPath(); c.ellipse(q[0], q[1], r * 1.12, r * 0.42, 0, 0, 7); c.fill();
+      if (h.k && h.up > 0) { c.save(); c.beginPath(); c.rect(q[0] - r * 2, q[1] - r * 4, r * 4, r * 4); c.ellipse(q[0], q[1], r * 1.12, r * 0.42, 0, 0, Math.PI); c.clip(); c.translate(q[0], q[1] + r * 2.35 * (1 - h.up) + r * 0.1); if (h.hit) c.scale(1.08, 0.9); animal(c, h, r); c.restore(); }
+      c.strokeStyle = '#c48a52'; c.lineWidth = r * 0.2; c.beginPath(); c.ellipse(q[0], q[1], r * 1.22, r * 0.5, 0, 0.12, Math.PI - 0.12); c.stroke();
+    });
+    if (s.bop) { q = geo(s.bop.i); r = q[2]; c.save(); c.translate(q[0] + r * 1.1, q[1] - r * 1.2); c.rotate(-1.1 + (0.16 - s.bop.t) * 5); AK.rr(c, -4, 0, 9, r * 1.7, 4, '#b57a45'); AK.rr(c, -r * 0.75, -r * 0.4, r * 1.5, r * 0.8, 9, '#e5484d'); AK.rr(c, -r * 0.75, -r * 0.4, r * 0.28, r * 0.8, 6, '#ffd84a'); AK.rr(c, r * 0.47, -r * 0.4, r * 0.28, r * 0.8, 6, '#ffd84a'); c.restore(); }
+  }
+  A.down(function (p) { var b = -1, d = 1e9; s.h.forEach(function (h, i) { var q = geo(i), e = Math.hypot(p.x - q[0], (p.y - q[1] + q[2] * 0.8) * 0.85); if (e < d) { d = e; b = i; } }); if (d < geo(0)[2] * 1.7) bop(b); });
+  var K = {}; for (var n = 1; n < 10; n++) (function (n) { var i = (2 - ((n - 1) / 3 | 0)) * 3 + (n - 1) % 3; K['Numpad' + n] = function () { bop(i); }; K['Digit' + n] = function () { bop(n - 1); }; })(n); A.key(K);
+  A.boot();
+})();
+</script>
+</body>
+</html>

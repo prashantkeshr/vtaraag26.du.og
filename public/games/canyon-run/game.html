@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en" data-voltara-game data-vt-scene data-vt-theme="ember">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Canyon Run — VOLTARA</title>
+<link rel="canonical" href="https://voltara.dhurta.com/games/canyon-run/" />
+<script src="../_shared/themes.js"></script>
+<link rel="stylesheet" href="../_shared/vt.css" />
+<link rel="stylesheet" href="../_shared/table.css" />
+<style>
+
+</style>
+</head>
+<body>
+<div class="vt-app">
+  <div class="vt-hud" id="hud">
+
+  </div>
+  <div class="vt-stage" id="stage">
+    <canvas class="vt-canvas" id="c" role="img" aria-label="Canyon Run game area"></canvas>
+    <div class="vt-overlay" id="ov" hidden></div>
+  </div>
+</div>
+<script src="../_shared/vt.js"></script>
+<script src="../_shared/table.js"></script>
+<script src="../_shared/arcade.js"></script>
+<script>
+(function () {
+  var s, sky = AK.sky(['#5b2a6e', '#d9605a', '#ffb867', '#ffe0a3']), hold = null;
+  var A = AK({ w: 560, h: 340, title: 'Canyon Run', sub: 'Jump the rocks and cactus, slide under the bats. Hold a jump to go higher.', hint: 'Space or tap to jump, Down or swipe down to slide',
+    hud: [['Speed', function () { return Math.round(s.sp / 10) + ' km/h'; }]], score: function () { return Math.floor(s.x / 10); }, format: function (v) { return VT.fmt(v) + ' m'; },
+    reset: function () { s = { x: 0, y: 0, vy: 0, sp: 330, up: 0, duck: false, ob: [], next: 700, coins: 0, dust: 0 }; hold = null; },
+    update: function (dt) {
+      s.sp = Math.min(760, 330 + s.x / 60); s.x += s.sp * dt;
+      var duck = s.duck || VT.keys.has('ArrowDown') || VT.keys.has('KeyS');
+      if (s.y > 0 || s.vy > 0) { var up = hold || VT.keys.has('Space') || VT.keys.has('ArrowUp') || VT.keys.has('KeyW'); if (up && s.up > 0) { s.up -= dt; s.vy = Math.max(s.vy, 500); } else s.up = 0; s.vy -= (duck ? 4200 : 1950) * dt; s.y += s.vy * dt; if (s.y <= 0) { s.y = 0; s.vy = 0; A.burst(px(), gy(), '#e8b27a', 4, 70, 200); } }
+      s.low = duck && s.y === 0;
+      while (s.next < s.x + A.W + 300) spawn();
+      if (s.ob.length && s.ob[0].x + s.ob[0].w < s.x - 60) s.ob.shift();
+      if (VT.preview) { s.ob.forEach(function (o) { var d = o.x - s.x - px(); if (!o.bat && d > 0 && d < s.sp * 0.2 && s.y === 0) jump(); s.duck = o.bat && d < 90 && d > -60; }); return; }
+      var l = s.x + px() - 11, r = l + 24, b = s.y, t = s.y + (s.low ? 22 : 44);
+      s.ob.forEach(function (o) { if (r > o.x + 4 && l < o.x + o.w - 4 && b < o.y + o.h - 4 && t > o.y + 3) die(); });
+      s.dust += dt; if (s.low && s.dust > 0.05) { s.dust = 0; A.burst(px() - 12, gy(), '#e8b27a', 1, 60, 100); }
+    }, draw: draw });
+  function px() { return Math.min(110, A.W * 0.2); } function gy() { return A.H * 0.78; }
+  function spawn() {
+    var n = s.x / 10, bat = n > 180 && Math.random() < 0.28, k = VT.randInt(1, n > 400 ? 3 : n > 120 ? 2 : 1), rock = Math.random() < 0.45;
+    if (bat) s.ob.push({ x: s.next, w: 40, y: VT.preview ? 34 : [30, 34, 76][VT.randInt(0, 2)], h: 26, bat: true });
+    else if (rock) s.ob.push({ x: s.next, w: 34 + k * 9, y: 0, h: 26 + k * 4, rock: true, k: k }); else s.ob.push({ x: s.next, w: 24 * k, y: 0, h: 44 + (k === 1 ? VT.randInt(0, 1) * 12 : 0), k: k });
+    s.next += Math.max(270, s.sp * VT.rand(0.78, 1.45));
+  }
+  function jump() { if (s.y > 0) return; s.vy = 500; s.y = 0.1; s.up = 0.17; s.duck = false; VT.beep(330, 0.08, 'sine', 0.07); A.burst(px(), gy(), '#e8b27a', 5, 80, 200); }
+  function die() { if (A.over) return; A.burst(px(), gy() - s.y - 20, ['#ff7a4d', '#ffe0a3', '#fff'], 20, 260); A.shake(8); VT.beep(120, 0.35, 'sawtooth', 0.07); A.end('Tripped', [['Top speed', Math.round(s.sp / 10) + ' km/h']]); }
+  function mesa(c, f, base, hgt, col) { var P = 420, off = (s.x * f) % P; c.fillStyle = col; for (var x = -off - P; x < A.W + P; x += P) { c.beginPath(); c.moveTo(x, base); c.lineTo(x + 40, base - hgt * 0.7); c.lineTo(x + 130, base - hgt * 0.72); c.lineTo(x + 150, base - hgt); c.lineTo(x + 240, base - hgt); c.lineTo(x + 262, base - hgt * 0.45); c.lineTo(x + 350, base - hgt * 0.42); c.lineTo(x + 385, base); c.fill(); } }
+  function cactus(c, x, g, h) { AK.rr(c, x + 7, g - h, 11, h + 2, 5.5, '#2f7d4f'); AK.rr(c, x + 7, g - h, 4, h, 3, '#54a86c'); AK.rr(c, x, g - h * 0.72, 6, h * 0.32, 3, '#2f7d4f'); AK.rr(c, x, g - h * 0.46, 10, 6, 3, '#2f7d4f'); AK.rr(c, x + 19, g - h * 0.86, 6, h * 0.36, 3, '#2f7d4f'); AK.rr(c, x + 15, g - h * 0.56, 10, 6, 3, '#2f7d4f'); }
+  function draw(c) {
+    var g = gy(); sky(c, A.W, A.H); AK.disc(c, A.W * 0.72, g - 90, 80, 'rgba(255,236,180,.25)'); AK.disc(c, A.W * 0.72, g - 90, 46, '#fff0bf');
+    mesa(c, 0.08, g, 130, '#b0525c'); mesa(c, 0.2, g, 78, '#8a3a45');
+    c.fillStyle = '#c9743f'; c.fillRect(-20, g, A.W + 40, A.H - g + 40); c.fillStyle = '#e9a15c'; c.fillRect(-20, g, A.W + 40, 7);
+    c.fillStyle = '#a5562c'; for (var i = 0; i < 26; i++) { var sx = ((i * 137.5 - s.x) % (A.W + 80) + A.W + 80) % (A.W + 80) - 40; c.fillRect(sx, g + 16 + (i * 37) % Math.max(20, A.H - g - 20), 8 + i % 4 * 6, 3); }
+    s.ob.forEach(function (o) {
+      var x = o.x - s.x; if (x > A.W + 40) return;
+      if (o.bat) { var y = g - o.y - 13, w = Math.sin(A.t * 20) * 13; AK.poly(c, [[x + 20, y], [x - 6, y - w - 4], [x + 6, y + 6]], '#3a1c40'); AK.poly(c, [[x + 20, y], [x + 46, y - w - 4], [x + 34, y + 6]], '#3a1c40'); AK.disc(c, x + 20, y, 9, '#582b61'); AK.poly(c, [[x + 13, y - 5], [x + 14, y - 14], [x + 19, y - 8]], '#582b61'); AK.poly(c, [[x + 27, y - 5], [x + 26, y - 14], [x + 21, y - 8]], '#582b61'); AK.disc(c, x + 16, y - 1, 2, '#ffd84a'); AK.disc(c, x + 23, y - 1, 2, '#ffd84a'); }
+      else if (o.rock) { AK.poly(c, [[x, g + 2], [x + 5, g - o.h * 0.7], [x + o.w * 0.4, g - o.h], [x + o.w * 0.78, g - o.h * 0.8], [x + o.w, g + 2]], '#6b4650'); AK.poly(c, [[x + 5, g - o.h * 0.7], [x + o.w * 0.4, g - o.h], [x + o.w * 0.35, g - o.h * 0.35], [x + 8, g - 6]], '#94666a'); }
+      else for (var k = 0; k < o.k; k++) cactus(c, x + k * 24, g, o.h - (k % 2) * 10);
+    });
+    // Fox
+    var x = px(), y = g - s.y, run = s.x / 26, air = s.y > 0; c.fillStyle = 'rgba(60,20,20,.25)'; c.beginPath(); c.ellipse(x, g + 4, 20 - Math.min(10, s.y / 14), 4, 0, 0, 7); c.fill();
+    c.save(); c.translate(x, y); if (s.low) c.scale(1.18, 0.62);
+    c.strokeStyle = '#7a2f17'; c.lineWidth = 5; c.beginPath(); [[-8, 0], [7, 1.6], [-5, 3.1], [10, 4.7]].forEach(function (l) { var a = air ? (l[0] < 0 ? -0.8 : 0.8) : Math.sin(run + l[1]) * 0.85; c.moveTo(l[0], -13); c.lineTo(l[0] + Math.sin(a) * 12, -13 + Math.cos(a) * 12); }); c.stroke();
+    var tw = Math.sin(run * 0.7) * 4; c.fillStyle = '#f27b35'; c.beginPath(); c.moveTo(-12, -24); c.quadraticCurveTo(-34, -36 + tw, -38, -22 + tw); c.quadraticCurveTo(-28, -14, -12, -16); c.fill(); AK.disc(c, -36, -24 + tw, 5, '#fff3e2');
+    AK.rr(c, -16, -31, 32, 19, 9, '#f27b35'); AK.rr(c, -10, -18, 22, 6, 3, '#fff3e2'); AK.poly(c, [[8, -40], [10, -52], [17, -42]], '#d95f1f'); AK.poly(c, [[17, -42], [22, -52], [25, -40]], '#d95f1f'); AK.rr(c, 6, -44, 20, 17, 7, '#f27b35'); AK.poly(c, [[20, -36], [34, -31], [20, -28]], '#fff3e2'); AK.disc(c, 33, -31, 2.4, '#2a1410'); AK.disc(c, 19, -37, 2.3, '#2a1410'); c.restore();
+  }
+  A.down(function (p, e) { hold = { id: e.pointerId, y: p.y }; jump(); });
+  window.addEventListener('pointermove', function (e) { if (hold && e.pointerId === hold.id && A.at(e).y - hold.y > 26) { s.duck = true; s.up = 0; } });
+  ['pointerup', 'pointercancel'].forEach(function (t) { window.addEventListener(t, function (e) { if (hold && e.pointerId === hold.id) { hold = null; if (s) { if (s.duck) setTimeout(function () { s.duck = false; }, 380); } } }); });
+  A.key({ Space: jump, ArrowUp: jump, KeyW: jump });
+  A.boot();
+})();
+</script>
+</body>
+</html>

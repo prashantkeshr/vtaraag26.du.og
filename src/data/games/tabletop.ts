@@ -43,14 +43,14 @@ export const tabletopGames: Game[] = [
     description: 'Full backgammon rules with 3D dice, highlighted moves and undo until you finish your turn. The computer plays at three levels, from relaxed to careful, or two people can share the board. Gammons and backgammons are scored.',
     category: 'board', subcategory: 'Backgammon', tags: ['backgammon', 'tavla', 'dice', '2 player', 'strategy', 'classic', 'computer', 'turkish', 'persian'],
     difficulty: 'medium', controls: ALL, keyBindings: [{ keys: 'Tab / Enter', action: 'Choose a checker / point' }],
-    instructions: ['Roll, then tap a checker and a highlighted point.', 'White moves from point 24 down to point 1.', 'Land on a single rival checker to send it to the bar.', 'Bring all fifteen checkers into your last six points, then bear them off first.'],
+    instructions: ['Roll, then drag a checker to a highlighted point, or tap both.', 'White moves from point 24 down to point 1.', 'Land on a single rival checker to send it to the bar.', 'Bring all fifteen checkers into your last six points, then bear them off first.'],
     duration: 'long', multiplayer: true, featured: true, curatedRank: 1.1, releaseDate: date, art: { pattern: 'flip', hue: 10 },
   }),
   original({
     slug: 'dominoes', title: 'Dominoes', tagline: 'Draw or block, one opponent or three, first to 100.',
     description: 'Double-six dominoes on a cloth table. Play Draw or Block against one computer opponent, or Block at a table of four. The chain turns at the edges and always fits your screen, and scores add up over rounds to 100.',
     category: 'board', subcategory: 'Dominoes', tags: ['dominoes', 'domino', 'tiles', 'family', 'classic', 'computer', 'spanish'],
-    difficulty: 'easy', instructions: ['Tap a highlighted tile to play it on a matching end.', 'If it fits both ends, tap the end you want.', 'In Draw, take from the boneyard when nothing fits. In Block, pass.', 'Go out first to score the pips left in the other hands.'],
+    difficulty: 'easy', instructions: ['Tap a highlighted tile, or flick it up, to play it on a matching end.', 'If it fits both ends, tap the end you want.', 'In Draw, take from the boneyard when nothing fits. In Block, pass.', 'Go out first to score the pips left in the other hands.'],
     duration: 'medium', curatedRank: 1.2, releaseDate: date, art: { pattern: 'tiles', hue: 205 },
   }),
   original({

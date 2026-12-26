@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en" data-voltara-game data-vt-scene data-vt-theme="walnut">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Fruit Slash — VOLTARA</title>
+<link rel="canonical" href="https://voltara.dhurta.com/games/fruit-slash/" />
+<script src="../_shared/themes.js"></script>
+<link rel="stylesheet" href="../_shared/vt.css" />
+<link rel="stylesheet" href="../_shared/table.css" />
+<style>
+
+</style>
+</head>
+<body>
+<div class="vt-app">
+  <div class="vt-hud" id="hud">
+
+  </div>
+  <div class="vt-stage" id="stage">
+    <canvas class="vt-canvas" id="c" role="img" aria-label="Fruit Slash game area"></canvas>
+    <div class="vt-overlay" id="ov" hidden></div>
+  </div>
+</div>
+<script src="../_shared/vt.js"></script>
+<script src="../_shared/table.js"></script>
+<script src="../_shared/arcade.js"></script>
+<script>
+(function () {
+  var s, trail = [], pid = null, KIND = [['#e2382f', '#ffd9cf', '#8b1712', 34], ['#ff9a1f', '#ffe0a0', '#c76400', 32], ['#4fae3d', '#ff5c6c', '#23691c', 44], ['#f5d33b', '#fff6c4', '#b48e08', 31], ['#8d4fc4', '#e8ccff', '#572a86', 28], ['#8bc34a', '#dff5b0', '#4c7a1c', 30]];
+  var A = AK({ w: 420, h: 560, title: 'Fruit Slash', sub: 'Swipe through the fruit. One long swipe through several scores a combo. Leave the bombs alone, and don’t drop three fruit.', hint: 'Swipe with a finger or drag with the mouse',
+    hud: [['Lives', function () { return '♥'.repeat(Math.max(0, s.lives)) || '0'; }]], score: function () { return s.score; },
+    reset: function () { s = { score: 0, lives: 3, f: [], half: [], wait: 0.5, n: 0, combo: 0, best: 0, sliced: 0 }; trail = []; pid = null; },
+    update: function (dt) {
+      s.wait -= dt; if (s.wait <= 0) wave();
+      s.f.forEach(function (f) { if (f.delay > 0) { f.delay -= dt; return; } f.vy += 760 * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.a += f.va * dt; if (VT.preview && f.vy > -60 && f.vy < 30 && !f.bomb && f.id % 3) cut(f, 0.5); });
+      s.f = s.f.filter(function (f) { if (f.gone) return false; if (f.y > A.H + 60 && f.vy > 0) { if (!f.bomb && !VT.preview) { s.lives--; A.pop(VT.clamp(f.x, 30, A.W - 30), A.H - 30, 'Missed', '#ff8f8f'); VT.beep(170, 0.2, 'square', 0.05); if (s.lives <= 0) over('Three dropped'); } return false; } return true; });
+      halves(dt); fade(dt);
+    }, after: function (dt) { halves(dt); fade(dt); }, draw: draw });
+  function halves(dt) { s.half.forEach(function (h) { h.vy += 900 * dt; h.x += h.vx * dt; h.y += h.vy * dt; h.a += h.va * dt; }); s.half = s.half.filter(function (h) { return h.y < A.H + 80; }); }
+  function fade(dt) { trail.forEach(function (p) { p.l -= dt; }); trail = trail.filter(function (p) { return p.l > 0; }); }
+  function wave() {
+    s.n++; var c = Math.min(6, 1 + (s.n / 4 | 0) + VT.randInt(0, 1)); if (VT.preview) c = 4;
+    for (var i = 0; i < c; i++) { var bomb = s.n > 3 && Math.random() < Math.min(0.28, 0.1 + s.n * 0.006), k = VT.randInt(0, 5), x = VT.rand(A.W * 0.15, A.W * 0.85), top = VT.rand(A.H * 0.55, A.H * 0.85); s.f.push({ id: s.n * 7 + i, k: k, bomb: bomb, r: bomb ? 27 : KIND[k][3], x: x, y: A.H + 40, vx: (A.W / 2 - x) * VT.rand(0.1, 0.65), vy: -Math.sqrt(2 * 760 * top), a: 0, va: VT.rand(-3, 3), delay: i * VT.rand(0.05, 0.22) }); }
+    s.wait = Math.max(1.05, 2.1 - s.n * 0.025);
+  }
+  function cut(f, ang) {
+    f.gone = true;
+    if (f.bomb) { A.burst(f.x, f.y, ['#ffb547', '#ff5c5c', '#fff'], 40, 420); A.shake(16); VT.beep(80, 0.5, 'sawtooth', 0.09); s.lives = 0; return over('You hit a bomb'); }
+    s.combo++; s.sliced++; s.score += 1; if (s.combo >= 3) { s.score += s.combo; A.pop(f.x, f.y - 30, s.combo + ' combo +' + s.combo, '#ffe27a', 24); s.best = Math.max(s.best, s.combo); VT.buzz(15); }
+    [-1, 1].forEach(function (d) { s.half.push({ k: f.k, r: f.r, x: f.x, y: f.y, vx: f.vx + Math.cos(ang + Math.PI / 2) * 90 * d, vy: Math.min(f.vy, 0) * 0.5 + Math.sin(ang + Math.PI / 2) * 90 * d, a: ang, va: d * 2.4, d: d }); });
+    A.burst(f.x, f.y, [KIND[f.k][1], KIND[f.k][0]], 12, 230); VT.beep(520 + s.combo * 70, 0.07, 'triangle', 0.08);
+  }
+  function over(t) { A.end(t, [['Sliced', s.sliced], ['Best combo', s.best || '–']]); }
+  function seg(px, py, a, b) { var dx = b.x - a.x, dy = b.y - a.y, t = dx || dy ? VT.clamp(((px - a.x) * dx + (py - a.y) * dy) / (dx * dx + dy * dy), 0, 1) : 0; return Math.hypot(px - a.x - dx * t, py - a.y - dy * t); }
+  function draw(c) {
+    c.fillStyle = '#5a3219'; c.fillRect(-20, -20, A.W + 40, A.H + 40); var pw = 92; for (var i = 0; i * pw < A.W + 40; i++) { c.fillStyle = ['#6e4022', '#633819', '#74462a'][i % 3]; c.fillRect(i * pw - 10, -20, pw - 3, A.H + 40); c.strokeStyle = 'rgba(35,15,5,.22)'; c.lineWidth = 2; c.beginPath(); for (var j = 0; j < 3; j++) { var gx = i * pw + 8 + j * 27; c.moveTo(gx, -20); c.bezierCurveTo(gx + 10, A.H * 0.3, gx - 9, A.H * 0.6, gx + 4, A.H + 20); } c.stroke(); }
+    s.half.forEach(function (h) { var K = KIND[h.k]; c.save(); c.translate(h.x, h.y); c.rotate(h.a); c.beginPath(); if (h.d < 0) c.arc(0, 0, h.r, Math.PI, 0); else c.arc(0, 0, h.r, 0, Math.PI); c.fillStyle = K[0]; c.fill(); c.beginPath(); c.ellipse(0, 0, h.r * 0.93, h.r * 0.24, 0, 0, 7); c.fillStyle = K[1]; c.fill(); if (h.k === 2) for (var q = -2; q < 3; q++) AK.disc(c, q * 13, 0, 2.2, '#2a1410'); c.restore(); });
+    s.f.forEach(function (f) {
+      if (f.delay > 0) return; c.save(); c.translate(f.x, f.y); c.rotate(f.a);
+      if (f.bomb) { AK.disc(c, 0, 0, f.r, '#23232b'); AK.disc(c, -8, -9, 7, 'rgba(255,255,255,.28)'); AK.rr(c, -6, -f.r - 6, 12, 9, 2, '#55555f'); c.strokeStyle = '#d6b98a'; c.lineWidth = 3; c.beginPath(); c.moveTo(0, -f.r - 6); c.quadraticCurveTo(9, -f.r - 20, 18, -f.r - 14); c.stroke(); AK.disc(c, 18, -f.r - 14, 4 + Math.sin(A.t * 40) * 2, '#ffb547'); c.strokeStyle = '#ff5c5c'; c.lineWidth = 5; c.beginPath(); c.moveTo(-9, -6); c.lineTo(9, 12); c.moveTo(9, -6); c.lineTo(-9, 12); c.stroke(); }
+      else { var K = KIND[f.k]; AK.disc(c, 0, 0, f.r, K[2]); AK.disc(c, -1.5, -1.5, f.r - 2.5, K[0]); if (f.k === 2) { c.strokeStyle = '#23691c'; c.lineWidth = 5; c.beginPath(); for (var w = -1; w < 2; w++) { c.moveTo(w * 16, -f.r * 0.8); c.quadraticCurveTo(w * 27, 0, w * 16, f.r * 0.8); } c.stroke(); } AK.disc(c, -f.r * 0.36, -f.r * 0.4, f.r * 0.24, 'rgba(255,255,255,.45)'); if (f.k !== 2) { c.strokeStyle = '#5a3a1a'; c.lineWidth = 3.5; c.beginPath(); c.moveTo(0, -f.r + 3); c.lineTo(3, -f.r - 7); c.stroke(); c.fillStyle = '#4c9a3b'; c.beginPath(); c.ellipse(11, -f.r - 5, 9, 4, -0.4, 0, 7); c.fill(); } }
+      c.restore();
+    });
+    if (VT.preview) trail = [{ x: A.W * 0.2, y: A.H * 0.62, l: 0.03 }, { x: A.W * 0.5, y: A.H * 0.42, l: 0.09 }, { x: A.W * 0.8, y: A.H * 0.3, l: 0.16 }];
+    for (i = 1; i < trail.length; i++) if (!trail[i].cut) { c.strokeStyle = 'rgba(255,255,255,.92)'; c.lineWidth = Math.max(1, trail[i].l * 60); c.beginPath(); c.moveTo(trail[i - 1].x, trail[i - 1].y); c.lineTo(trail[i].x, trail[i].y); c.stroke(); }
+  }
+  A.down(function (p, e) { pid = e.pointerId; s.combo = 0; trail.push({ x: p.x, y: p.y, l: 0.16, cut: true }); });
+  window.addEventListener('pointermove', function (e) {
+    if (e.pointerId !== pid || !A.live()) return; var l = trail.length ? trail[trail.length - 1] : null, evs = e.getCoalescedEvents ? e.getCoalescedEvents() : []; if (!evs.length) evs = [e];
+    evs.forEach(function (q) { var p = A.at(q); p.l = 0.16; if (!l) p.cut = true; trail.push(p); if (l && Math.hypot(p.x - l.x, p.y - l.y) > 1.5) { var a = Math.atan2(p.y - l.y, p.x - l.x); s.f.forEach(function (f) { if (!f.gone && f.delay <= 0 && !A.over && seg(f.x, f.y, l, p) < f.r) cut(f, a); }); } l = p; });
+  });
+  ['pointerup', 'pointercancel'].forEach(function (t) { window.addEventListener(t, function (e) { if (e.pointerId === pid) { pid = null; if (s) s.combo = 0; } }); });
+  A.boot();
+})();
+</script>
+</body>
+</html>

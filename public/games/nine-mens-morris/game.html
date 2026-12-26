@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en" data-voltara-game data-vt-scene data-vt-theme="walnut">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Nine Men’s Morris — VOLTARA</title>
+<link rel="canonical" href="https://voltara.dhurta.com/games/nine-mens-morris/" />
+<script src="../_shared/themes.js"></script>
+<link rel="stylesheet" href="../_shared/vt.css" />
+<link rel="stylesheet" href="../_shared/table.css" />
+<style>
+
+</style>
+</head>
+<body>
+<div class="vt-app">
+  <div class="vt-hud" id="hud">
+
+  </div>
+  <div class="vt-stage" id="stage">
+    <canvas class="vt-canvas" id="c" role="img" aria-label="Nine Men’s Morris game area"></canvas>
+    <div class="vt-overlay" id="ov" hidden></div>
+  </div>
+</div>
+<script src="../_shared/vt.js"></script>
+<script src="../_shared/table.js"></script>
+<script src="../_shared/arcade.js"></script>
+<script>
+(function () {
+  // 24 points on three rings; 0 empty, 1 light, 2 dark.
+  var XY = [], MILL = [], ADJ = [], IN = []; [3, 2, 1].forEach(function (r) { [[-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0]].forEach(function (d) { XY.push([3 + d[0] * r, 3 + d[1] * r]); }); });
+  for (var r = 0; r < 3; r++) for (var i = 0; i < 8; i += 2) MILL.push([r * 8 + i, r * 8 + i + 1, r * 8 + (i + 2) % 8]); for (i = 1; i < 8; i += 2) MILL.push([i, 8 + i, 16 + i]);
+  for (i = 0; i < 24; i++) { ADJ[i] = []; IN[i] = []; } MILL.forEach(function (m) { ADJ[m[0]].push(m[1]); ADJ[m[1]].push(m[0], m[2]); ADJ[m[2]].push(m[1]); m.forEach(function (p) { IN[p].push(m); }); });
+  function setup() { return { b: Array(24).fill(0), turn: 1, hand: [0, 9, 9], quiet: 0 }; } function count(b, p) { var n = 0; for (var i = 0; i < 24; i++) if (b[i] === p) n++; return n; }
+  function mill(b, i) { return IN[i].some(function (m) { return b[m[0]] === b[i] && b[m[1]] === b[i] && b[m[2]] === b[i]; }); }
+  function takes(b, o) { var all = [], free = []; for (var i = 0; i < 24; i++) if (b[i] === o) { all.push(i); if (!mill(b, i)) free.push(i); } return free.length ? free : all; }
+  /** Moves are [from (−1 = place), to, removed (−1 = none)]. */
+  function legal(g) { var o = [], b = g.b, p = g.turn, i; function add(f, t) { if (f >= 0) b[f] = 0; b[t] = p; if (mill(b, t)) takes(b, 3 - p).forEach(function (x) { o.push([f, t, x]); }); else o.push([f, t, -1]); b[t] = 0; if (f >= 0) b[f] = p; } if (g.hand[p]) { for (i = 0; i < 24; i++) if (!b[i]) add(-1, i); return o; } var fly = count(b, p) === 3; for (i = 0; i < 24; i++) if (b[i] === p) { if (fly) { for (var t = 0; t < 24; t++) if (!b[t]) add(i, t); } else ADJ[i].forEach(function (t) { if (!b[t]) add(i, t); }); } return o; }
+  function play(g, m) { var b = g.b.slice(), h = g.hand.slice(); if (m[0] >= 0) b[m[0]] = 0; else h[g.turn]--; b[m[1]] = g.turn; if (m[2] >= 0) b[m[2]] = 0; return { b: b, turn: 3 - g.turn, hand: h, quiet: m[0] < 0 || m[2] >= 0 ? 0 : g.quiet + 1 }; }
+  function winner(g) { if (!g.hand[g.turn] && count(g.b, g.turn) < 3) return 3 - g.turn; if (count(g.b, g.turn) + g.hand[g.turn] < 3) return 3 - g.turn; return legal(g).length ? 0 : 3 - g.turn; }
+  function value(g, me) { var v = 0, b = g.b, o = 3 - me; v += 100 * (count(b, me) + g.hand[me] - count(b, o) - g.hand[o]); for (var i = 0; i < 24; i++) if (b[i]) { var f = 0; ADJ[i].forEach(function (t) { if (!b[t]) f++; }); v += (b[i] === me ? 1 : -1) * (f * 4 + ADJ[i].length * 2); } MILL.forEach(function (m) { var a = 0, z = 0; m.forEach(function (p) { if (b[p] === me) a++; else if (b[p] === o) z++; }); if (a === 3) v += 26; if (z === 3) v -= 26; if (a === 2 && !z) v += 16; if (z === 2 && !a) v -= 16; }); return v; }
+  function choose(g, ms, depth, noise) {
+    var end = Date.now() + ms, best; function ab(p, d, lo, hi) { if (Date.now() > end) throw 0; var m = legal(p); if (!m.length || (!p.hand[p.turn] && count(p.b, p.turn) < 3)) return -9000 - d; if (!d) return value(p, p.turn); m.sort(function (a, b) { return b[2] - a[2]; }); for (var i = 0; i < m.length; i++) { var v = -ab(play(p, m[i]), d - 1, -hi, -lo); if (v > lo) lo = v; if (lo >= hi) break; } return lo; }
+    var root = VT.shuffle(legal(g)); best = root[0]; try { for (var d = 1; d <= depth; d++) { var sc = [], lo = -1e5; root.forEach(function (m) { var v = -ab(play(g, m), d - 1, -1e5, noise ? 1e5 : -lo + 1) + (noise ? VT.rand(-noise, noise) : 0); if (v > lo) lo = v; sc.push([v, m]); }); sc.sort(function (a, b) { return b[0] - a[0]; }); best = sc[0][1]; root = sc.map(function (q) { return q[1]; }); } } catch (e) { if (e !== 0) throw e; } return best;
+  }
+  var s, bg = AK.sky(['#3d2a1c', '#241710']), LV = [[80, 1, 60], [160, 3, 14], [480, 9, 0]];
+  var A = AK({ w: 390, h: 500, title: 'Nine Men’s Morris', eyebrow: 'Play the computer or a friend', sub: 'Line up three in a row to make a mill, then take one of your opponent’s pieces. Leave them with two, or with no move, to win.', hint: 'Tap or drag along the lines',
+    options: [{ label: 'Medium', arg: 1 }, { label: 'Easy', arg: 0 }, { label: 'Hard', arg: 2 }, { label: '2 players', arg: -1 }], hud: [['Turn', function () { return s.g.turn === 1 ? 'Light' : 'Dark'; }], ['Pieces', function () { return left(1) + '–' + left(2); }], ['Wins', function () { return VT.getBest('wins') || 0; }]], tools: [['Undo', undo]],
+    reset: function (l) { s = { g: setup(), l: l, sel: -1, half: null, hist: [], wait: 0, seen: {}, an: null }; if (VT.preview) for (var i = 0; i < 24; i++) { var m = choose(s.g, 20, 2, 25), n = play(s.g, m); if (winner(n)) break; s.g = n; } if (VT.preview) s.l = -1; },
+    update: function (dt) { if (s.an && (s.an.t += dt * 5) >= 1) s.an = null; if (s.wait && (s.wait -= dt) <= 0) { s.wait = 0; if (ai()) { var q = LV[s.l]; go(choose(s.g, q[0], q[1], q[2])); } } }, draw: draw });
+  function left(p) { return count(s.g.b, p) + s.g.hand[p]; } function ai() { return s.l >= 0 && s.g.turn === 2; }
+  function go(m) {
+    s.hist.push(s.g); s.g = play(s.g, m); s.last = m; s.an = { m: m, t: 0 }; s.sel = -1; s.half = null; VT.beep(s.g.turn === 2 ? 380 : 280, 0.06, 'triangle', 0.08); if (m[2] >= 0) { var P = pts(); A.burst(P[m[2]][0], P[m[2]][1], ['#ffe27a', '#fff'], 14, 180); VT.beep(180, 0.16, 'square', 0.05); VT.buzz(18); }
+    var w = winner(s.g), k = s.g.b.join('') + s.g.turn; if (w) { if (s.l >= 0 && w === 1) { VT.submit((VT.getBest('wins') || 0) + 1, { key: 'wins' }); VT.beep(784, 0.3, 'triangle', 0.08); } return A.end(left(3 - w) < 3 ? 'Down to two pieces' : 'No legal move', [['Pieces', left(1) + '–' + left(2)]], s.l < 0 ? (w === 1 ? 'Light wins' : 'Dark wins') : w === 1 ? 'You win' : 'Computer wins'); }
+    if (!s.g.hand[1] && !s.g.hand[2]) { s.seen[k] = (s.seen[k] || 0) + 1; if (s.seen[k] > 2 || s.g.quiet > 60) return A.end(s.seen[k] > 2 ? 'Same position three times' : 'No mill for 60 moves', [], 'Draw'); } if (ai()) s.wait = 0.5;
+  }
+  function undo() { if (s.half) { s.half = null; s.sel = -1; return; } if (!s.hist.length || ai()) return; s.g = s.hist.pop(); while (s.l >= 0 && s.g.turn === 2 && s.hist.length) s.g = s.hist.pop(); s.sel = -1; s.an = s.last = null; }
+  function tap(i, drop) {
+    if (ai()) return; var L = legal(s.g); if (s.half) { var t = s.half.filter(function (m) { return m[2] === i; })[0]; if (t && !drop) return go(t); if (!drop) VT.beep(160, 0.05, 'triangle', 0.05); return; }
+    if (s.g.hand[s.g.turn] && drop) return; var f = s.g.hand[s.g.turn] ? -1 : s.sel, c = L.filter(function (m) { return m[1] === i && m[0] === f && (f >= 0 || s.g.hand[s.g.turn]); }); if (c.length) { if (c[0][2] < 0) return go(c[0]); s.half = c; VT.beep(660, 0.14, 'triangle', 0.08); return; } s.sel = !drop && !s.g.hand[s.g.turn] && s.g.b[i] === s.g.turn && i !== s.sel ? i : -1; if (s.sel >= 0) VT.beep(480, 0.03, 'sine', 0.05);
+  }
+  function geo() { var u = Math.min((A.W - 66) / 6, (A.H - 144) / 6); return { u: u, x: A.W / 2 - 3 * u, y: (A.H - 60) / 2 - 3 * u }; } function pts() { var G = geo(); return XY.map(function (p) { return [G.x + p[0] * G.u, G.y + p[1] * G.u]; }); }
+  function man(c, x, y, r, p) { var q = p === 1 ? ['#b59a6c', '#f6e8c8', '#dcc592'] : ['#0e0f12', '#3a3e47', '#1d2026']; AK.disc(c, x + 1, y + 3, r, 'rgba(30,12,4,.4)'); AK.disc(c, x, y, r, q[0]); AK.disc(c, x, y - 1.5, r * 0.94, q[1]); c.strokeStyle = q[2]; c.lineWidth = r * 0.12; [0.68, 0.38].forEach(function (k) { c.beginPath(); c.arc(x, y - 1.5, r * k, 0, 7); c.stroke(); }); }
+  function draw(c) {
+    var G = geo(), u = G.u, P = pts(), r = u * 0.36, g = s.g; bg(c, A.W, A.H); AK.wood(c, G.x - 28, G.y - 28, u * 6 + 56, u * 6 + 56, 16, '#b5793f', 'rgba(80,40,12,.22)'); c.strokeStyle = '#f0d8a8'; c.lineWidth = 3.5; c.beginPath(); MILL.forEach(function (m) { c.moveTo(P[m[0]][0], P[m[0]][1]); c.lineTo(P[m[2]][0], P[m[2]][1]); }); c.stroke(); P.forEach(function (p) { AK.disc(c, p[0], p[1], 6, '#f0d8a8'); });
+    var half = s.half && s.half[0], b = g.b.slice(); if (half) { if (half[0] >= 0) b[half[0]] = 0; b[half[1]] = g.turn; } var L = ai() || A.over || half ? [] : legal(g); if (s.sel >= 0) L.forEach(function (m) { if (m[0] === s.sel) AK.disc(c, P[m[1]][0], P[m[1]][1], r * 0.45, '#2f9b57'); }); if (s.last && s.last[0] >= 0) AK.disc(c, P[s.last[0]][0], P[s.last[0]][1], 9, 'rgba(255,226,122,.8)');
+    b.forEach(function (v, i) { if (!v) return; var x = P[i][0], y = P[i][1]; if (s.an && s.an.m[1] === i && s.an.m[0] >= 0) { var f = P[s.an.m[0]], k = s.an.t * (2 - s.an.t); x = f[0] + (x - f[0]) * k; y = f[1] + (y - f[1]) * k; } if (i === s.sel && !half) { AK.disc(c, x, y, r * 1.22, '#ffe27a'); if (A.hold && A.hold.on) { x = A.hold.x; y = A.hold.y - 12; } } if (half && s.half.some(function (m) { return m[2] === i; })) AK.disc(c, x, y, r * (1.2 + Math.sin(A.t * 7) * 0.06), '#ff5c5c'); man(c, x, y, r, v); });
+    if (A.cur >= 0) A.ring(c, r * 1.3)(P[A.cur]); var by = G.y + u * 6 + 50; [1, 2].forEach(function (p) { for (var i = 0; i < g.hand[p]; i++) man(c, p === 1 ? G.x - 14 + i * 14 : G.x + u * 6 + 14 - i * 14, by, 9, p); });
+    AK.text(c, A.over ? '' : half ? 'Mill! Take a marked piece' : ai() ? 'Computer is thinking' : g.hand[g.turn] ? 'Place a piece' : count(g.b, g.turn) === 3 ? 'Three left: move anywhere' : 'Move along a line', A.W / 2, by + 28, 15, 'rgba(255,240,220,.92)');
+  }
+  A.points({ list: pts, r: function () { return geo().u * 0.52; }, drag: true, tap: tap }); A.key({ KeyU: undo });
+  A.boot();
+})();
+</script>
+</body>
+</html>

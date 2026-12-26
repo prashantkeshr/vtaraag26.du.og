@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en" data-voltara-game data-vt-scene data-vt-theme="paper">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Dots and Boxes — VOLTARA</title>
+<link rel="canonical" href="https://voltara.dhurta.com/games/dots-and-boxes/" />
+<script src="../_shared/themes.js"></script>
+<link rel="stylesheet" href="../_shared/vt.css" />
+<link rel="stylesheet" href="../_shared/table.css" />
+<style>
+
+</style>
+</head>
+<body>
+<div class="vt-app">
+  <div class="vt-hud" id="hud">
+
+  </div>
+  <div class="vt-stage" id="stage">
+    <canvas class="vt-canvas" id="c" role="img" aria-label="Dots and Boxes game area"></canvas>
+    <div class="vt-overlay" id="ov" hidden></div>
+  </div>
+</div>
+<script src="../_shared/vt.js"></script>
+<script src="../_shared/table.js"></script>
+<script src="../_shared/arcade.js"></script>
+<script>
+(function () {
+  var s, COL = ['', '#2b62d9', '#e0533d'], bg = AK.sky(['#fbf7ec', '#f1ead8']);
+  /** Edges: horizontals (n+1 rows of n) first, then verticals (n rows of n+1). */
+  function shape(n) { var H = (n + 1) * n, box = []; for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) box.push([y * n + x, (y + 1) * n + x, H + y * (n + 1) + x, H + y * (n + 1) + x + 1]); var of = Array.from({ length: H + n * (n + 1) }, function () { return []; }); box.forEach(function (b, i) { b.forEach(function (e) { of[e].push(i); }); }); return { n: n, H: H, box: box, of: of, E: of.length }; }
+  function sides(S, e, b) { var k = 0; S.box[b].forEach(function (q) { if (e[q]) k++; }); return k; }
+  function closes(S, e, q) { return S.of[q].filter(function (b) { return sides(S, e, b) === 3; }); }
+  /** Boxes the next player could take in a row after this edge. */
+  function gift(S, e, q) { var t = e.slice(), n = 0, go = true; if (q >= 0) t[q] = 1; while (go) { go = false; for (var b = 0; b < S.box.length; b++) if (sides(S, t, b) === 3) { S.box[b].forEach(function (z) { if (!t[z]) t[z] = 1; }); go = true; } } for (b = 0; b < S.box.length; b++) if (sides(S, t, b) === 4 && sides(S, e, b) < 4) n++; return n; }
+  function choose(S, e, l) {
+    var free = [], i; for (i = 0; i < S.E; i++) if (!e[i]) free.push(i); VT.shuffle(free); var take = free.filter(function (q) { return closes(S, e, q).length; }), safe = free.filter(function (q) { return S.of[q].every(function (b) { return sides(S, e, b) < 2; }); });
+    if (l === 0 && Math.random() < 0.3) return free[0];
+    if (take.length) { // Leaving the last two boxes of a chain keeps the other side on the move.
+      if (l === 2 && !safe.length && gift(S, e, -1) === 2) { var openB = S.box.filter(function (_, b) { return sides(S, e, b) < 4; }).length; if (openB > 4) for (i = 0; i < free.length; i++) { var q = free[i]; if (!closes(S, e, q).length && gift(S, e, q) === 2) { var t = e.slice(); t[q] = 1; if (free.some(function (z) { return z !== q && closes(S, t, z).length === 2; })) return q; } } } return take[0]; }
+    if (safe.length) return safe[0]; if (l === 0) return free[0]; free.sort(function (a, b) { return gift(S, e, a) - gift(S, e, b); }); return free[0];
+  }
+  var A = AK({ w: 390, h: 480, title: 'Dots and Boxes', eyebrow: 'Play the computer or a friend', sub: 'Draw one line at a time. Close the fourth side of a box to claim it and go again. Most boxes wins.', hint: 'Tap between two dots',
+    options: [{ label: 'Medium', arg: '1,5' }, { label: 'Easy', arg: '0,4' }, { label: 'Hard', arg: '2,6' }, { label: '2 players', arg: '-1,5' }], hud: [['Blue', function () { return s.pt[1]; }], ['Red', function () { return s.pt[2]; }], ['Wins', function () { return VT.getBest('wins') || 0; }]],
+    reset: function (a) { var q = a.split(',').map(Number); s = { l: q[0], S: shape(q[1]), turn: 1, pt: [0, 0, 0], wait: 0, k: -1, hov: -1 }; s.e = Array(s.S.E).fill(0); s.own = Array(s.S.box.length).fill(0); s.age = {}; if (VT.preview) { s.l = -1; for (var i = 0; i < 44; i++) put(choose(s.S, s.e, 1)); } }, update: function (dt) { if (s.wait && (s.wait -= dt) <= 0) { s.wait = 0; if (ai()) put(choose(s.S, s.e, s.l)); } }, draw: draw });
+  function ai() { return s.l >= 0 && s.turn === 2; }
+  function put(q) { var c = closes(s.S, s.e, q); s.e[q] = s.turn; s.age[q] = A.t; s.last = q; c.forEach(function (b) { s.own[b] = s.turn; s.pt[s.turn]++; var p = mid(b); A.burst(p[0], p[1], COL[s.turn], 10, 120); }); VT.beep(c.length ? 560 : 320, c.length ? 0.14 : 0.04, 'triangle', 0.07); if (c.length) VT.buzz(12); else s.turn = 3 - s.turn; if (s.pt[1] + s.pt[2] === s.own.length) { var d = s.pt[1] - s.pt[2], me = s.l >= 0 && d > 0; if (me && !VT.preview) VT.submit((VT.getBest('wins') || 0) + 1, { key: 'wins' }); return A.end('Board full', [['Blue', s.pt[1]], ['Red', s.pt[2]]], !d ? 'Draw' : s.l < 0 ? (d > 0 ? 'Blue wins' : 'Red wins') : d > 0 ? 'You win' : 'Computer wins'); } if (ai()) s.wait = 0.38; }
+  function geo() { var u = Math.min((A.W - 56) / s.S.n, (A.H - 108) / s.S.n); return { u: u, x: (A.W - u * s.S.n) / 2, y: (A.H - 44 - u * s.S.n) / 2 }; } function mid(b) { var G = geo(); return [G.x + (b % s.S.n + 0.5) * G.u, G.y + ((b / s.S.n | 0) + 0.5) * G.u]; }
+  function seg(q) { var G = geo(), n = s.S.n, u = G.u; if (q < s.S.H) { var x = q % n, y = q / n | 0; return [G.x + x * u, G.y + y * u, G.x + (x + 1) * u, G.y + y * u]; } q -= s.S.H; x = q % (n + 1); y = q / (n + 1) | 0; return [G.x + x * u, G.y + y * u, G.x + x * u, G.y + (y + 1) * u]; }
+  function draw(c) {
+    var G = geo(), u = G.u, n = s.S.n, i; bg(c, A.W, A.H); c.strokeStyle = 'rgba(70,110,170,.13)'; c.lineWidth = 1; c.beginPath(); for (i = 0; i < A.W; i += 22) { c.moveTo(i, 0); c.lineTo(i, A.H); } for (i = 0; i < A.H; i += 22) { c.moveTo(0, i); c.lineTo(A.W, i); } c.stroke();
+    s.own.forEach(function (o, b) { if (!o) return; var p = mid(b); AK.rr(c, p[0] - u * 0.43, p[1] - u * 0.43, u * 0.86, u * 0.86, 8, o === 1 ? 'rgba(43,98,217,.2)' : 'rgba(224,83,61,.2)'); c.strokeStyle = COL[o]; c.lineWidth = u * 0.08; c.beginPath(); if (o === 1) c.arc(p[0], p[1], u * 0.19, 0, 7); else { var z = u * 0.17; c.moveTo(p[0] - z, p[1] - z); c.lineTo(p[0] + z, p[1] + z); c.moveTo(p[0] + z, p[1] - z); c.lineTo(p[0] - z, p[1] + z); } c.stroke(); });
+    for (i = 0; i < s.S.E; i++) { var g = seg(i); if (!s.e[i]) { if (i === s.hov || i === A.cur) { c.strokeStyle = ai() ? 'rgba(0,0,0,.06)' : COL[s.turn]; c.globalAlpha = 0.35; c.lineWidth = 8; c.beginPath(); c.moveTo(g[0], g[1]); c.lineTo(g[2], g[3]); c.stroke(); c.globalAlpha = 1; } continue; } var k = Math.min(1, (A.t - (s.age[i] || 0)) * 7 + (VT.reducedMotion ? 1 : 0)); c.strokeStyle = COL[s.e[i]]; c.lineWidth = i === s.last ? 8 : 6; c.beginPath(); c.moveTo(g[0], g[1]); c.lineTo(g[0] + (g[2] - g[0]) * k, g[1] + (g[3] - g[1]) * k); c.stroke(); }
+    for (var y = 0; y <= n; y++) for (var x = 0; x <= n; x++) AK.disc(c, G.x + x * u, G.y + y * u, 6.5, '#2a2f3a'); AK.text(c, A.over ? '' : ai() ? 'Computer’s turn' : s.l < 0 ? (s.turn === 1 ? 'Blue’s turn' : 'Red’s turn') : 'Your turn', A.W / 2, G.y + u * n + 34, 16, COL[s.turn], 700);
+  }
+  function list() { var o = []; for (var i = 0; i < s.S.E; i++) { var g = seg(i); o.push([(g[0] + g[2]) / 2, (g[1] + g[3]) / 2]); } return o; } function near(p, z) { return Math.hypot(p.x - z[0], p.y - z[1]); }
+  A.points({ list: list, r: function () { return geo().u * 0.5; }, tap: function (i) { s.hov = -1; if (!ai() && !s.e[i]) put(i); } });
+  A.canvas.addEventListener('pointermove', function (e) { if (e.pointerType !== 'mouse' || !A.live()) return; var p = A.at(e), b = -1, d = geo().u * 0.5; list().forEach(function (z, i) { var q = near(p, z); if (q < d) { d = q; b = i; } }); s.hov = b >= 0 && !s.e[b] ? b : -1; });
+  A.boot();
+})();
+</script>
+</body>
+</html>

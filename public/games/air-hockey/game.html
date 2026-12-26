@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en" data-voltara-game data-vt-scene data-vt-theme="ocean">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Air Hockey — VOLTARA</title>
+<link rel="canonical" href="https://voltara.dhurta.com/games/air-hockey/" />
+<script src="../_shared/themes.js"></script>
+<link rel="stylesheet" href="../_shared/vt.css" />
+<link rel="stylesheet" href="../_shared/table.css" />
+<style>
+
+</style>
+</head>
+<body>
+<div class="vt-app">
+  <div class="vt-hud" id="hud">
+
+  </div>
+  <div class="vt-stage" id="stage">
+    <canvas class="vt-canvas" id="c" role="img" aria-label="Air Hockey game area"></canvas>
+    <div class="vt-overlay" id="ov" hidden></div>
+  </div>
+</div>
+<script src="../_shared/vt.js"></script>
+<script src="../_shared/table.js"></script>
+<script src="../_shared/arcade.js"></script>
+<script>
+(function () {
+  var W = 360, H = 600, PR = 17, MR = 29, GOAL = 66, s, held = {}, mode = 1, LV = [{ v: 260, e: 34, n: 'Easy' }, { v: 430, e: 16, n: 'Medium' }, { v: 680, e: 5, n: 'Hard' }];
+  var A = AK({ w: W + 24, h: H + 24, title: 'Air Hockey', eyebrow: 'Play the computer or a friend', sub: 'Drag your mallet to hit the puck into the far goal. First to seven wins. Two people can play at once, one at each end.',
+    options: [{ label: 'Medium', arg: 1 }, { label: 'Easy', arg: 0 }, { label: 'Hard', arg: 2 }, { label: '2 players', arg: -1 }],
+    hud: [['You', function () { return s.pts[0]; }], ['Rival', function () { return s.pts[1]; }], ['Wins', function () { return VT.getBest('wins') || 0; }]],
+    reset: function (m) { mode = m; held = {}; s = { pts: [0, 0], m: [{ x: W / 2, y: H - 90, tx: W / 2, ty: H - 90, vx: 0, vy: 0 }, { x: W / 2, y: 90, tx: W / 2, ty: 90, vx: 0, vy: 0 }], trail: [], think: 0, ex: 0 }; face(0); },
+    update: update, draw: draw });
+  function face(to) { s.p = { x: W / 2, y: H / 2 + (to ? -60 : 60), vx: 0, vy: 0 }; s.trail = []; s.still = 0; }
+  function update(dt) {
+    var ax = (VT.keys.has('ArrowRight') || VT.keys.has('KeyD') ? 1 : 0) - (VT.keys.has('ArrowLeft') || VT.keys.has('KeyA') ? 1 : 0), ay = (VT.keys.has('ArrowDown') || VT.keys.has('KeyS') ? 1 : 0) - (VT.keys.has('ArrowUp') || VT.keys.has('KeyW') ? 1 : 0);
+    if (ax || ay) { s.m[0].tx = s.m[0].x + ax * 26; s.m[0].ty = s.m[0].y + ay * 26; }
+    if (mode >= 0) brain(1, LV[mode], dt); if (VT.preview) brain(0, LV[1], dt);
+    var n = 4, h = dt / n; for (var i = 0; i < n; i++) step(h, dt);
+    s.trail.push({ x: s.p.x, y: s.p.y }); if (s.trail.length > 14) s.trail.shift();
+  }
+  function brain(i, L, dt) {
+    var m = s.m[i], f = i ? 1 : -1, p = s.p, half = i ? p.y < H / 2 + 10 : p.y > H / 2 - 10, home = i ? 82 : H - 82;
+    s.think -= dt; if (s.think <= 0) { s.think = 0.35; s.ex = VT.rand(-L.e, L.e); }
+    var tx, ty; if (half && (p.vy * f < 160 || Math.abs(p.y - home) < 70)) { var past = (p.y - m.y) * f < -6; tx = p.x + (past ? (p.x < W / 2 ? 60 : -60) : s.ex * 0.4); ty = past ? p.y - f * 60 : p.y + f * 4; } else { tx = W / 2 + (p.x - W / 2) * 0.55 + s.ex; ty = home; }
+    var dx = tx - m.x, dy = ty - m.y, d = Math.hypot(dx, dy) || 1, q = Math.min(d, L.v * dt * 1.6); m.tx = m.x + dx / d * q; m.ty = m.y + dy / d * q;
+  }
+  function step(h, dt) {
+    s.m.forEach(function (m, i) { var lo = i ? MR : H / 2 + MR, hi = i ? H / 2 - MR : H - MR, x = VT.clamp(m.tx, MR, W - MR), y = VT.clamp(m.ty, lo, hi), dx = x - m.x, dy = y - m.y, d = Math.hypot(dx, dy), q = Math.min(d, 1900 * h); if (d > 0.01) { dx *= q / d; dy *= q / d; } m.x += dx; m.y += dy; m.vx = m.vx * 0.7 + dx / h * 0.3; m.vy = m.vy * 0.7 + dy / h * 0.3; });
+    var p = s.p, dr = Math.pow(0.72, h); p.vx *= dr; p.vy *= dr; var v = Math.hypot(p.vx, p.vy); if (v > 1050) { p.vx *= 1050 / v; p.vy *= 1050 / v; } p.x += p.vx * h; p.y += p.vy * h;
+    var open = Math.abs(p.x - W / 2) < GOAL - 6;
+    if (p.x < PR) { p.x = PR; p.vx = Math.abs(p.vx) * 0.92; tick(); } if (p.x > W - PR) { p.x = W - PR; p.vx = -Math.abs(p.vx) * 0.92; tick(); }
+    if (!open) { if (p.y < PR && p.y > -4) { p.y = PR; p.vy = Math.abs(p.vy) * 0.92; tick(); } if (p.y > H - PR && p.y < H + 4) { p.y = H - PR; p.vy = -Math.abs(p.vy) * 0.92; tick(); } }
+    if (p.y < -PR) return goal(0); if (p.y > H + PR) return goal(1);
+    s.m.forEach(function (m) { var dx = p.x - m.x, dy = p.y - m.y, d = Math.hypot(dx, dy) || 0.01, r = PR + MR; if (d >= r) return; dx /= d; dy /= d; p.x = m.x + dx * r; p.y = m.y + dy * r; var rel = (p.vx - m.vx) * dx + (p.vy - m.vy) * dy; if (rel < 0) { p.vx -= 1.85 * rel * dx; p.vy -= 1.85 * rel * dy; if (rel < -60) { VT.beep(260 + Math.min(500, -rel * 0.4), 0.04, 'triangle', Math.min(0.1, -rel / 6000 + 0.02)); if (rel < -350) A.burst(ox() + p.x - dx * PR, oy() + p.y - dy * PR, '#fff', 5, 130, 0); } }
+      p.x = VT.clamp(p.x, PR, W - PR); if (Math.abs(p.x - W / 2) > GOAL - 6) p.y = VT.clamp(p.y, PR, H - PR); });
+    // A puck resting out of reach would stall the game.
+    s.still = Math.hypot(p.vx, p.vy) < 12 ? s.still + h : 0; if (s.still > 6) face(p.y < H / 2 ? 0 : 1);
+  }
+  function tick() { if (Math.hypot(s.p.vx, s.p.vy) > 90) VT.beep(190, 0.03, 'triangle', 0.04); }
+  function goal(w) {
+    if (VT.preview) return face(1 - w); s.pts[w]++; A.burst(ox() + W / 2, oy() + (w ? H - 10 : 10), ['#ffd84a', '#fff', w ? '#ff6b7a' : '#4fd1ff'], 34, 330); A.shake(6); A.pop(A.W / 2, A.H / 2, 'Goal', '#fff', 44); VT.beep(w && mode >= 0 ? 180 : 740, 0.3, 'triangle', 0.09); VT.buzz(20);
+    if (s.pts[w] === 7) { var me = w === 0 && mode >= 0; if (me) VT.submit((VT.getBest('wins') || 0) + 1, { key: 'wins' }); A.end(mode < 0 ? '2 players' : LV[mode].n, [['Score', s.pts[0] + '–' + s.pts[1], true]], mode < 0 ? (w ? 'Red wins' : 'Blue wins') : w ? 'Computer wins' : 'You win'); } else face(1 - w);
+  }
+  function ox() { return (A.W - W) / 2; } function oy() { return (A.H - H) / 2; }
+  function mallet(c, m, a, b) { c.fillStyle = 'rgba(10,40,70,.22)'; c.beginPath(); c.arc(m.x + 3, m.y + 6, MR, 0, 7); c.fill(); AK.disc(c, m.x, m.y, MR, b); AK.disc(c, m.x, m.y - 1.5, MR - 3, a); AK.disc(c, m.x, m.y, 14, b); AK.disc(c, m.x, m.y - 3, 12.5, a); AK.disc(c, m.x - 4, m.y - 7, 4, 'rgba(255,255,255,.55)'); }
+  function draw(c) {
+    c.fillStyle = '#0a2436'; c.fillRect(-20, -20, A.W + 40, A.H + 40); c.save(); c.translate(ox(), oy());
+    AK.rr(c, -11, -11, W + 22, H + 22, 26, '#123d5c'); AK.rr(c, -8, -8, W + 16, H + 16, 23, '#1c5a85'); AK.rr(c, 0, 0, W, H, 16, '#eaf6fd');
+    c.fillStyle = 'rgba(70,130,170,.22)'; for (var y = 15; y < H; y += 30) for (var x = 15; x < W; x += 30) c.fillRect(x - 1, y - 1, 2, 2);
+    c.lineWidth = 4; c.strokeStyle = '#ff8a94'; c.beginPath(); c.moveTo(4, H / 2); c.lineTo(W - 4, H / 2); c.stroke(); c.beginPath(); c.arc(W / 2, H / 2, 56, 0, 7); c.stroke(); AK.disc(c, W / 2, H / 2, 7, '#ff8a94');
+    c.strokeStyle = '#7cc4ec'; c.beginPath(); c.arc(W / 2, 0, 92, 0, Math.PI); c.stroke(); c.beginPath(); c.arc(W / 2, H, 92, Math.PI, 0); c.stroke();
+    c.fillStyle = '#0a2436'; c.fillRect(W / 2 - GOAL, -11, GOAL * 2, 13); c.fillRect(W / 2 - GOAL, H - 2, GOAL * 2, 13);
+    c.fillStyle = 'rgba(20,70,110,.13)'; c.font = '800 84px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(s.pts[1], W / 2, H * 0.3); c.fillText(s.pts[0], W / 2, H * 0.72);
+    s.trail.forEach(function (t, i) { c.globalAlpha = i / 40; AK.disc(c, t.x, t.y, PR * i / 14, '#1b2836'); }); c.globalAlpha = 1;
+    AK.disc(c, s.p.x + 2, s.p.y + 4, PR, 'rgba(10,40,70,.22)'); AK.disc(c, s.p.x, s.p.y, PR, '#1b2836'); AK.disc(c, s.p.x, s.p.y, PR - 4, '#33475c'); AK.disc(c, s.p.x, s.p.y, 6, '#1b2836');
+    mallet(c, s.m[1], '#ff6b7a', '#c23546'); mallet(c, s.m[0], '#4bb4f5', '#1769a8'); c.restore();
+  }
+  A.down(function (p, e) { var i = p.y - oy() < H / 2 && mode < 0 ? 1 : 0; held[e.pointerId] = i; aim(i, p, e); });
+  // The mallet sits just ahead of a finger so the hand does not hide it.
+  function aim(i, p, e) { s.m[i].tx = p.x - ox(); s.m[i].ty = p.y - oy() + (e.pointerType === 'touch' ? (i ? 26 : -26) : 0); }
+  window.addEventListener('pointermove', function (e) { if (!s || !A.live()) return; var i = held[e.pointerId]; if (i === undefined) { if (e.pointerType !== 'mouse' || mode < 0) return; i = 0; } aim(i, A.at(e), e); });
+  ['pointerup', 'pointercancel'].forEach(function (t) { window.addEventListener(t, function (e) { delete held[e.pointerId]; }); });
+  A.boot();
+})();
+</script>
+</body>
+</html>

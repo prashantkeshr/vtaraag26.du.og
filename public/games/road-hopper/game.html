@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en" data-voltara-game data-vt-scene data-vt-theme="felt">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Road Hopper — VOLTARA</title>
+<link rel="canonical" href="https://voltara.dhurta.com/games/road-hopper/" />
+<script src="../_shared/themes.js"></script>
+<link rel="stylesheet" href="../_shared/vt.css" />
+<link rel="stylesheet" href="../_shared/table.css" />
+<style>
+
+</style>
+</head>
+<body>
+<div class="vt-app">
+  <div class="vt-hud" id="hud">
+
+  </div>
+  <div class="vt-stage" id="stage">
+    <canvas class="vt-canvas" id="c" role="img" aria-label="Road Hopper game area"></canvas>
+    <div class="vt-overlay" id="ov" hidden></div>
+  </div>
+</div>
+<script src="../_shared/vt.js"></script>
+<script src="../_shared/table.js"></script>
+<script src="../_shared/arcade.js"></script>
+<script>
+(function () {
+  var s, U = 48, N = 9, CAR = ['#e5484d', '#3b82f6', '#f5a524', '#8e6bff', '#f2f2f5'];
+  var A = AK({ w: U * N, h: 600, title: 'Road Hopper', sub: 'Tap to hop forward, swipe to hop sideways or back. Dodge the traffic, ride the logs, and keep moving.', hint: 'Arrow keys or swipe',
+    hud: [['Coins', function () { return s.coins; }]], score: function () { return s.top + s.coins * 5; },
+    reset: function () { s = { c: 4, r: 0, x: 4, fx: 4, fr: 0, h: 1, top: 0, coins: 0, cam: -3, lanes: {}, made: -8, run: 0, kind: 'grass', dir: 0 }; while (s.made < 24) lane(); },
+    update: function (dt) {
+      while (s.made < s.cam + A.H / U + 6) lane();
+      Object.keys(s.lanes).forEach(function (r) { var l = s.lanes[r]; if (r < s.cam - 4) return delete s.lanes[r]; if (l.v) l.it.forEach(function (o) { o.x += l.v * dt; if (l.v > 0 && o.x > N + 2) o.x -= l.wrap; if (l.v < 0 && o.x + o.w < -2) o.x += l.wrap; }); });
+      if (s.h < 1) { s.h = Math.min(1, s.h + dt / 0.115); if (s.h === 1) land(); }
+      var l = s.lanes[s.r];
+      if (s.h === 1 && l.k === 'water') { var on = l.it.filter(function (o) { return s.x + 0.5 > o.x && s.x + 0.5 < o.x + o.w; })[0]; if (!on) return die('Splash', '#7fd0ff'); s.x += l.v * dt; s.c = Math.round(s.x); if (s.x < -0.6 || s.x > N - 0.4) return die('Swept away', '#7fd0ff'); }
+      if (l.k === 'road' && s.h > 0.35) l.it.forEach(function (o) { var px = pos()[0]; if (px + 0.76 > o.x + 0.06 && px + 0.24 < o.x + o.w - 0.06) die('Traffic', '#ff8a5c'); });
+      var want = Math.max(s.r - 3.2, s.cam + dt * (s.top ? 0.35 + Math.min(0.75, s.top / 160) : 0)); s.cam += (want - s.cam) * Math.min(1, dt * 7); if (s.r < s.cam - 1.4) die('Too slow', '#fff');
+      if (VT.preview) { s.pv = (s.pv || 0) + 1; if (s.pv % 34 === 0 && s.r < 7) { var n = s.lanes[s.r + 1]; if (n.k === 'grass' || n.k === 'road') hop(0, 1); } }
+    }, draw: draw });
+  function lane() {
+    var r = ++s.made, k = 'grass', l; if (r > 1) { if (s.run-- <= 0) { s.kind = s.kind === 'grass' ? (Math.random() < 0.62 ? 'road' : 'water') : 'grass'; s.run = s.kind === 'grass' ? VT.randInt(0, 1) : VT.randInt(1, Math.min(4, 1 + r / 14 | 0)); if (s.kind === 'water') s.run = Math.min(s.run, 3); } k = s.kind; }
+    l = s.lanes[r] = { k: k, it: [], v: 0 }; var hard = Math.min(1, r / 90);
+    if (k === 'grass') { for (var c = 0; c < N; c++) if (r < 0 ? r < -3 || Math.random() < 0.35 : r > 1 && Math.random() < 0.2) l.it.push({ x: c, w: 1, b: Math.random() < 0.3 }); if (l.it.length > N - 3 && r > 0) l.it.length = N - 4;
+      // Keep a way through: never block the column straight ahead of an open one twice running.
+      var pr = s.lanes[r - 1]; if (r > 1 && pr && pr.k === 'grass') l.it = l.it.filter(function (o) { return pr.it.some(function (q) { return q.x === o.x; }) || Math.random() < 0.5; }); }
+    else { s.dir = s.dir === 1 ? -1 : 1; var w = k === 'road' ? (Math.random() < 0.28 ? 2.3 : 1.35) : VT.randInt(2, 4) - hard * 0.5, gap = k === 'road' ? VT.rand(2.5, 4.4) - hard * 0.7 : VT.rand(1.3, 2.3), n = Math.ceil((N + 5) / (w + gap)); l.wrap = n * (w + gap); l.v = s.dir * (k === 'road' ? VT.rand(1.5, 2.8) + hard * 1.8 : VT.rand(0.8, 1.5) + hard * 0.6); var o0 = Math.random() * 4; for (var i = 0; i < n; i++) l.it.push({ x: -2 + o0 + i * (w + gap), w: w, c: CAR[VT.randInt(0, 4)] }); }
+    if (r > 3 && k !== 'water' && Math.random() < 0.22) { var cc = VT.randInt(1, N - 2); if (k === 'road' || !l.it.some(function (o) { return o.x === cc; })) l.coin = cc; }
+  }
+  function pos() { var e = s.h * (2 - s.h); return [s.fx + (s.x - s.fx) * e, s.fr + (s.r - s.fr) * e]; }
+  function hop(dc, dr) {
+    if (s.h < 1) { s.q = [dc, dr]; return; } var c = VT.clamp(Math.round(s.x) + dc, 0, N - 1), r = s.r + dr, l = s.lanes[r]; if (!l || (dc && c === Math.round(s.x))) return;
+    s.face = dc ? dc * Math.PI / 2 : dr < 0 ? Math.PI : 0; if (l.k === 'grass' && l.it.some(function (o) { return o.x === c; })) return VT.beep(160, 0.04, 'triangle', 0.04);
+    s.fx = s.x; s.fr = s.r; s.x = l.k === 'water' ? VT.clamp(s.x + dc, 0, N - 1) : c; s.c = c; s.r = r; s.h = 0; VT.beep(420, 0.04, 'sine', 0.05);
+  }
+  function land() { if (s.r > s.top) s.top = s.r; var l = s.lanes[s.r]; if (l.coin !== undefined && l.coin === Math.round(s.x)) { l.coin = undefined; s.coins++; var p = xy(s.x, s.r); A.burst(p[0], p[1], '#ffd84a', 10); A.pop(p[0], p[1] - 20, '+5', '#ffe98a'); VT.beep(880, 0.12, 'triangle', 0.08); } if (s.q) { var q = s.q; s.q = null; hop(q[0], q[1]); } }
+  function die(t, col) { if (VT.preview || A.over) return; var p = pos(), q = xy(p[0], p[1]); A.burst(q[0], q[1], [col, '#fff'], 24, 250); A.shake(6); VT.beep(150, 0.3, 'sawtooth', 0.07); A.end(t, [['Rows', s.top], ['Coins', s.coins]]); }
+  function ox() { return (A.W - U * N) / 2; } function ly(r) { return A.H - (r - s.cam + 1) * U; } function xy(x, r) { return [ox() + (x + 0.5) * U, ly(r) + U / 2]; }
+  function draw(c) {
+    c.fillStyle = '#2f6b38'; c.fillRect(-20, -20, A.W + 40, A.H + 40); var O = ox();
+    for (var r = Math.floor(s.cam) - 2; r < s.cam + A.H / U + 1; r++) {
+      var l = s.lanes[r], y = ly(r); if (!l) continue;
+      c.fillStyle = l.k === 'grass' ? (r & 1 ? '#7cc25a' : '#73b852') : l.k === 'road' ? '#4a4d57' : '#3b9ddb'; c.fillRect(-20, y, A.W + 40, U + 1);
+      if (l.k === 'road') { var up = s.lanes[r + 1]; if (up && up.k === 'road') { c.fillStyle = 'rgba(255,255,255,.55)'; for (var i = 0; i < A.W / 40 + 1; i++) c.fillRect(i * 40, y - 1.5, 20, 3); } }
+      if (l.k === 'water') { c.fillStyle = 'rgba(255,255,255,.18)'; for (i = 0; i < A.W / 70 + 1; i++) c.fillRect((i * 70 + A.t * l.v * U + (r * 31)) % (A.W + 70) - 30 + (l.v < 0 ? 40 : 0), y + 12 + (i % 3) * 10, 22, 3); }
+      l.it.forEach(function (o) {
+        var x = O + o.x * U, w = o.w * U; if (x > A.W + 60 || x + w < -60) return;
+        if (l.k === 'grass') { if (o.b) { AK.rr(c, x + 7, y + 12, 34, 28, 11, '#6d7580'); AK.rr(c, x + 9, y + 11, 26, 16, 9, '#98a2ad'); } else { c.fillStyle = 'rgba(0,0,0,.16)'; c.beginPath(); c.ellipse(x + 27, y + 38, 19, 8, 0, 0, 7); c.fill(); AK.rr(c, x + 20, y + 24, 9, 17, 3, '#7a4c28'); AK.disc(c, x + 24, y + 15, 18, '#2f8a43'); AK.disc(c, x + 19, y + 10, 10, '#4fae57'); } }
+        else if (l.k === 'water') { AK.rr(c, x + 2, y + 9, w - 4, U - 16, 12, '#7d4d27'); AK.rr(c, x + 2, y + 9, w - 4, 14, 8, '#a56b3a'); AK.disc(c, x + w - 13, y + U / 2 + 1, 10, '#d9a868'); AK.disc(c, x + w - 13, y + U / 2 + 1, 5, '#a56b3a'); }
+        else { c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(x + 4, y + 36, w - 6, 7); [0.16, 0.7].forEach(function (q) { c.fillStyle = '#16171c'; c.fillRect(x + w * q, y + 4, 11, U - 9); }); AK.rr(c, x + 2, y + 7, w - 4, U - 15, 8, o.c); var f = l.v > 0; if (o.w > 2) { AK.rr(c, f ? x + 4 : x + w * 0.3, y + 9, w * 0.66, U - 19, 4, '#eef0f2'); } else AK.rr(c, x + w * 0.24, y + 11, w * 0.5, U - 23, 6, 'rgba(255,255,255,.35)'); AK.rr(c, f ? x + w * 0.74 : x + w * 0.14, y + 11, w * 0.12, U - 23, 3, '#22303c'); c.fillStyle = '#fff3b0'; [11, U - 17].forEach(function (q) { c.fillRect(f ? x + w - 5 : x + 2, y + q, 4, 6); }); }
+      });
+      if (l.coin !== undefined) { var q = xy(l.coin, r), sq = Math.abs(Math.cos(A.t * 3)) * 11 + 2; c.fillStyle = '#ffcf33'; c.beginPath(); c.ellipse(q[0], q[1], sq, 13, 0, 0, 7); c.fill(); c.strokeStyle = '#c98a00'; c.lineWidth = 2; c.stroke(); }
+    }
+    if (O > 1) { c.fillStyle = 'rgba(10,25,12,.38)'; c.fillRect(-20, -20, O + 20, A.H + 40); c.fillRect(O + U * N, -20, O + 20, A.H + 40); }
+    if (A.over) return; var p = pos(), v = xy(p[0], p[1]), j = Math.sin(s.h * Math.PI) * 16, k = 1 + j / 90;
+    c.fillStyle = 'rgba(0,0,0,.22)'; c.beginPath(); c.ellipse(v[0], v[1] + 13, 15, 6, 0, 0, 7); c.fill();
+    c.save(); c.translate(v[0], v[1] - j); c.rotate(s.face || 0); c.scale(k, k); AK.disc(c, 0, 16, 5, '#fff'); AK.rr(c, -13, -8, 26, 24, 11, '#f4e4d0'); AK.rr(c, -10, -28, 7, 17, 3.5, '#f4e4d0'); AK.rr(c, 3, -28, 7, 17, 3.5, '#f4e4d0'); AK.rr(c, -8, -25, 3, 11, 1.5, '#f5a3a8'); AK.rr(c, 5, -25, 3, 11, 1.5, '#f5a3a8'); AK.disc(c, 0, -7, 11, '#fff5e8'); AK.disc(c, -5, -9, 2, '#2a1a14'); AK.disc(c, 5, -9, 2, '#2a1a14'); AK.disc(c, 0, -14, 2, '#f08a92'); c.restore();
+  }
+  VT.swipe(A.canvas, function (dx, dy) { if (A.live()) hop(dx, -dy); }, { tap: function () { if (A.live()) hop(0, 1); } });
+  function k(dc, dr) { return function () { hop(dc, dr); }; }
+  A.key({ ArrowUp: k(0, 1), KeyW: k(0, 1), Space: k(0, 1), ArrowDown: k(0, -1), KeyS: k(0, -1), ArrowLeft: k(-1, 0), KeyA: k(-1, 0), ArrowRight: k(1, 0), KeyD: k(1, 0) });
+  A.boot();
+})();
+</script>
+</body>
+</html>

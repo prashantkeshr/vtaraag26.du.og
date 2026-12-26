@@ -404,6 +404,8 @@
     post({ type: 'voltara:ready', slug: slug });
   };
 
+  // Every button on the page, so “Play again” works straight after a swipe too.
+  VT.taps(document.body);
   quietHud();
   window.VT = VT;
 })();

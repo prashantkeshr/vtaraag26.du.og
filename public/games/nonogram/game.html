@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en" data-voltara-game data-vt-scene data-vt-theme="paper">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Nonogram — VOLTARA</title>
+<link rel="canonical" href="https://voltara.dhurta.com/games/nonogram/" />
+<script src="../_shared/themes.js"></script>
+<link rel="stylesheet" href="../_shared/vt.css" />
+<link rel="stylesheet" href="../_shared/table.css" />
+<style>
+
+</style>
+</head>
+<body>
+<div class="vt-app">
+  <div class="vt-hud" id="hud">
+
+  </div>
+  <div class="vt-stage" id="stage">
+    <canvas class="vt-canvas" id="c" role="img" aria-label="Nonogram game area"></canvas>
+    <div class="vt-overlay" id="ov" hidden></div>
+  </div>
+</div>
+<script src="../_shared/vt.js"></script>
+<script src="../_shared/table.js"></script>
+<script src="../_shared/arcade.js"></script>
+<script>
+(function () {
+  var s, mode = 1, bg = AK.sky(['#f7f1e3', '#ece2cc']), INK = '#233048';
+  var A = AK({ w: 390, h: 500, title: 'Nonogram', eyebrow: 'One solution, no guessing', sub: 'The numbers say how long each run of filled squares is, in order. Work out which squares to fill. Every puzzle can be solved by logic alone.', hint: 'Drag to paint. Right-click or switch to Mark for crosses',
+    options: [{ label: '5×5', arg: 5 }, { label: '10×10', arg: 10 }, { label: '15×15', arg: 15 }], best: function (n) { return 't' + n; }, lower: true, label: 'Time', score: function () { return Math.floor(s.t); }, format: function (v) { return Math.floor(v / 60) + ':' + ('0' + v % 60).slice(-2); },
+    tools: [['Undo', undo], ['Hint', hint]],
+    reset: function (n) { s = { n: VT.preview ? 10 : n, t: 0, hist: [], k: null }; make(); mode = 1; if (VT.preview) for (var i = 0; i < s.n * s.n; i++) if (i % s.n < 6 || i < s.n * 5) s.g[i] = s.sol[i] ? 1 : 2; }, update: function (dt) { s.t += dt; }, draw: draw });
+  function clue(a) { var o = [], r = 0; a.forEach(function (v) { if (v === 1) r++; else if (r) { o.push(r); r = 0; } }); if (r) o.push(r); return o.length ? o : [0]; }
+  function row(g, n, i) { return g.slice(i * n, i * n + n); } function col(g, n, i) { var o = []; for (var y = 0; y < n; y++) o.push(g[y * n + i]); return o; }
+  /** Cells shared by every arrangement of a line, given what is known (0 unknown, 1 filled, 2 empty). */
+  function line(cl, known) {
+    var n = known.length, k = cl[0] === 0 ? 0 : cl.length, memo = {}; function fit(i, c) { var key = i * 20 + c; if (memo[key] !== undefined) return memo[key]; var ok = false; if (i >= n) ok = c === k; else { if (known[i] !== 1 && fit(i + 1, c)) ok = true; if (!ok && c < k && place(i, cl[c])) ok = fit(i + cl[c] + 1, c + 1); } return memo[key] = ok; }
+    function place(i, l) { if (i + l > n) return false; for (var j = i; j < i + l; j++) if (known[j] === 2) return false; return known[i + l] !== 1; }
+    if (!fit(0, 0)) return null; var can1 = [], can0 = [], seen = {}; (function walk(i, c) { if (i >= n) return; var key = i * 20 + c; if (seen[key]) return; seen[key] = 1; if (known[i] !== 1 && fit(i + 1, c)) { can0[i] = 1; walk(i + 1, c); } if (c < k && place(i, cl[c]) && fit(i + cl[c] + 1, c + 1)) { for (var j = i; j < i + cl[c]; j++) can1[j] = 1; if (i + cl[c] < n) can0[i + cl[c]] = 1; walk(i + cl[c] + 1, c + 1); } })(0, 0);
+    return known.map(function (_, i) { return can1[i] && !can0[i] ? 1 : can0[i] && !can1[i] ? 2 : 0; });
+  }
+  function solve(R, C, n) { var g = Array(n * n).fill(0), again = true; while (again) { again = false; for (var i = 0; i < n; i++) { var a = line(R[i], row(g, n, i)), b; if (!a) return null; a.forEach(function (v, x) { if (v && !g[i * n + x]) { g[i * n + x] = v; again = true; } }); b = line(C[i], col(g, n, i)); if (!b) return null; b.forEach(function (v, y) { if (v && !g[y * n + i]) { g[y * n + i] = v; again = true; } }); } } return g.indexOf(0) < 0 ? g : null; }
+  function make() {
+    var n = s.n; for (;;) { var g = [], f = VT.rand(0.5, 0.66), sym = Math.random() < 0.6, y, x; for (y = 0; y < n; y++) for (x = 0; x < n; x++) g.push(sym && x >= n / 2 ? g[y * n + n - 1 - x] : Math.random() < f ? 1 : 0);
+      // One smoothing pass gives shapes with some body instead of noise.
+      if (n > 5) g = g.map(function (v, i) { var c = 0, X = i % n, Y = i / n | 0; for (var a = -1; a < 2; a++) for (var b = -1; b < 2; b++) if (g[(Y + b) * n + X + a] && X + a >= 0 && X + a < n) c++; return c > 5 ? 1 : c < 4 ? 0 : v; });
+      var sum = g.reduce(function (a, b) { return a + b; }, 0) / g.length; if (sum < 0.38 || sum > 0.8) continue; var R = [], C = []; for (y = 0; y < n; y++) { R.push(clue(row(g, n, y))); C.push(clue(col(g, n, y))); } if (R.filter(function (r) { return r[0] === 0; }).length > 1) continue; if (solve(R, C, n)) { s.sol = g; s.R = R; s.C = C; s.g = Array(n * n).fill(0); return; } }
+  }
+  function set(i, v) { if (s.g[i] === v) return; s.hist.push([i, s.g[i]]); s.g[i] = v; VT.beep(v === 1 ? 420 : 280, 0.02, 'triangle', 0.05); if (v === 1 || !v) check(); }
+  function good(l, c) { return clue(l).join() === c.join(); }
+  function check() { for (var i = 0; i < s.n; i++) if (!good(row(s.g, s.n, i), s.R[i]) || !good(col(s.g, s.n, i), s.C[i])) return; var G = geo(); A.burst(G.x + G.u * s.n / 2, G.y + G.u * s.n / 2, ['#e0533d', '#2f6b4f', '#f2b10c'], 44, 360); [523, 659, 784].forEach(function (f, i) { setTimeout(function () { VT.beep(f, 0.2, 'triangle', 0.08); }, i * 110); }); A.end('Solved'); }
+  function undo() { if (!s.hist.length) return; var h = s.hist.pop(); s.g[h[0]] = h[1]; } function hint() { var o = []; s.g.forEach(function (v, i) { if ((s.sol[i] ? 1 : 2) !== v && (s.sol[i] || v === 1)) o.push(i); }); if (o.length) { s.t += 15; var i = o[VT.randInt(0, o.length - 1)]; set(i, s.sol[i] ? 1 : 2); var G = geo(); A.pop(G.x + (i % s.n + 0.5) * G.u, G.y + (i / s.n | 0) * G.u, '+15s', '#ffe27a', 18); } }
+  function geo() { var m = 1; s.R.concat(s.C).forEach(function (c) { m = Math.max(m, c.length); }); var k = 0.62 * m + 0.35, u = Math.min((A.W - 12) / (s.n + k), (A.H - 78) / (s.n + k)), b = u * (s.n + k); return { u: u, k: k * u, x: (A.W - b) / 2 + k * u, y: Math.max(6, (A.H - 64 - b) / 2) + k * u }; }
+  function btn() { var y = A.H - 32; return [[A.W / 2 - 66, y, 1, 'Fill'], [A.W / 2 + 66, y, 2, 'Mark']]; }
+  function draw(c) {
+    var G = geo(), u = G.u, n = s.n, x, y; bg(c, A.W, A.H); for (y = 0; y < n; y++) { var a = good(row(s.g, n, y), s.R[y]), b = good(col(s.g, n, y), s.C[y]); AK.rr(c, G.x - G.k + 2, G.y + y * u + 1, G.k - 4, u - 2, 4, y % 2 ? '#e6dabd' : '#efe5cd'); AK.rr(c, G.x + y * u + 1, G.y - G.k + 2, u - 2, G.k - 4, 4, y % 2 ? '#e6dabd' : '#efe5cd'); s.R[y].slice().reverse().forEach(function (v, i) { AK.text(c, v, G.x - u * (0.45 + i * 0.62), G.y + (y + 0.53) * u, u * 0.52, a ? 'rgba(35,48,72,.32)' : INK, 700); }); s.C[y].slice().reverse().forEach(function (v, i) { AK.text(c, v, G.x + (y + 0.5) * u, G.y - u * (0.42 + i * 0.62), u * 0.52, b ? 'rgba(35,48,72,.32)' : INK, 700); }); }
+    c.fillStyle = '#fffdf7'; c.fillRect(G.x, G.y, u * n, u * n); s.g.forEach(function (v, i) { x = G.x + i % n * u; y = G.y + (i / n | 0) * u; if (v === 1) AK.rr(c, x + 1, y + 1, u - 2, u - 2, u * 0.12, A.over ? '#e0533d' : INK); else if (v === 2 && !A.over) { c.strokeStyle = '#c0b192'; c.lineWidth = Math.max(1.5, u * 0.07); c.beginPath(); c.moveTo(x + u * 0.32, y + u * 0.32); c.lineTo(x + u * 0.68, y + u * 0.68); c.moveTo(x + u * 0.68, y + u * 0.32); c.lineTo(x + u * 0.32, y + u * 0.68); c.stroke(); } });
+    for (var i = 0; i <= n; i++) { c.strokeStyle = i % 5 ? 'rgba(35,48,72,.2)' : 'rgba(35,48,72,.75)'; c.lineWidth = i % 5 ? 1 : 2; c.beginPath(); c.moveTo(G.x + i * u, G.y); c.lineTo(G.x + i * u, G.y + n * u); c.moveTo(G.x, G.y + i * u); c.lineTo(G.x + n * u, G.y + i * u); c.stroke(); }
+    if (s.k) { c.strokeStyle = '#1d6fd6'; c.lineWidth = 3; c.strokeRect(G.x + s.k[0] * u, G.y + s.k[1] * u, u, u); } btn().forEach(function (b) { var on = mode === b[2]; AK.rr(c, b[0] - 60, b[1] - 21, 120, 42, 21, on ? '#2f6b4f' : '#ddd0b1'); AK.text(c, b[3], b[0], b[1] + 1, 16, on ? '#fff' : INK, 700); });
+  }
+  function cell(p) { var G = geo(), x = Math.floor((p.x - G.x) / G.u), y = Math.floor((p.y - G.y) / G.u); return x >= 0 && y >= 0 && x < s.n && y < s.n ? [x, y] : null; }
+  var paint = null; A.canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  A.canvas.addEventListener('pointerdown', function (e) { if (!A.live()) return; var p = A.at(e), b = btn().filter(function (b) { return Math.abs(p.x - b[0]) < 62 && Math.abs(p.y - b[1]) < 26; })[0]; if (b) { mode = b[2]; return VT.beep(500, 0.03, 'sine', 0.05); } var q = cell(p); if (!q) return; s.k = null; var m = e.button === 2 ? 2 : mode, i = q[1] * s.n + q[0]; paint = { id: e.pointerId, v: s.g[i] === m ? 0 : m, was: s.g[i], c: q, dir: 0 }; set(i, paint.v); });
+  window.addEventListener('pointermove', function (e) { if (!paint || e.pointerId !== paint.id || !A.live()) return; var q = cell(A.at(e)); if (!q) return; var dx = q[0] - paint.c[0], dy = q[1] - paint.c[1]; if (!paint.dir && (dx || dy)) paint.dir = Math.abs(dx) >= Math.abs(dy) ? 1 : 2; var n = paint.dir === 1 ? dx : dy; for (var j = 0; j <= Math.abs(n) && A.live(); j++) { var x = paint.c[0] + (paint.dir === 1 ? Math.sign(n) * j : 0), y = paint.c[1] + (paint.dir === 2 ? Math.sign(n) * j : 0), i = y * s.n + x; if (s.g[i] === paint.was) set(i, paint.v); } });
+  ['pointerup', 'pointercancel'].forEach(function (t) { window.addEventListener(t, function () { paint = null; }); });
+  function k(dx, dy) { return function () { s.k = s.k ? [VT.clamp(s.k[0] + dx, 0, s.n - 1), VT.clamp(s.k[1] + dy, 0, s.n - 1)] : [0, 0]; }; } function put(m) { return function () { if (!s.k) return; var i = s.k[1] * s.n + s.k[0]; set(i, s.g[i] === m ? 0 : m); }; }
+  A.key({ repeat: true, ArrowLeft: k(-1, 0), ArrowRight: k(1, 0), ArrowUp: k(0, -1), ArrowDown: k(0, 1), Space: put(1), KeyX: put(2), KeyU: undo });
+  A.boot();
+})();
+</script>
+</body>
+</html>

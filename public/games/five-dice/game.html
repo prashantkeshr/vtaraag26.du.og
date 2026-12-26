@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en" data-voltara-game data-vt-scene data-vt-theme="felt">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Five Dice — VOLTARA</title>
+<link rel="canonical" href="https://voltara.dhurta.com/games/five-dice/" />
+<script src="../_shared/themes.js"></script>
+<link rel="stylesheet" href="../_shared/vt.css" />
+<link rel="stylesheet" href="../_shared/table.css" />
+<style>
+
+</style>
+</head>
+<body>
+<div class="vt-app">
+  <div class="vt-hud" id="hud">
+
+  </div>
+  <div class="vt-stage" id="stage">
+    <canvas class="vt-canvas" id="c" role="img" aria-label="Five Dice game area"></canvas>
+    <div class="vt-overlay" id="ov" hidden></div>
+  </div>
+</div>
+<script src="../_shared/vt.js"></script>
+<script src="../_shared/table.js"></script>
+<script src="../_shared/arcade.js"></script>
+<script>
+(function () {
+  var s, CAT = ['Ones', 'Twos', 'Threes', 'Fours', 'Fives', 'Sixes', 'Three of a kind', 'Four of a kind', 'Full house', 'Short straight', 'Long straight', 'Five of a kind', 'Chance'], AVG = [2, 5, 8, 11, 14, 17, 20, 11, 17, 21, 21, 9, 22], bg = AK.sky(['#0f4a33', '#0a3224']);
+  function pts(d, k) { var n = [0, 0, 0, 0, 0, 0, 0], t = 0, m; d.forEach(function (v) { n[v]++; t += v; }); m = Math.max.apply(null, n); if (k < 6) return n[k + 1] * (k + 1); if (k === 6) return m > 2 ? t : 0; if (k === 7) return m > 3 ? t : 0; if (k === 8) return (n.indexOf(3) > 0 && n.indexOf(2) > 0) || m === 5 ? 25 : 0; if (k === 11) return m === 5 ? 50 : 0; if (k === 12) return t; var r = 0, b = 0; for (var i = 1; i < 7; i++) { r = n[i] ? r + 1 : 0; b = Math.max(b, r); } return k === 9 ? (b > 3 ? 30 : 0) : b > 4 ? 40 : 0; }
+  function total(c) { var up = 0, lo = 0; c.forEach(function (v, i) { if (v !== null) { if (i < 6) up += v; else lo += v; } }); return up + lo + (up >= 63 ? 35 : 0); }
+  function worth(d, card) { var b = -99, w = -1; card.forEach(function (v, k) { if (v !== null) return; var p = pts(d, k), q = p - AVG[k] + (k < 6 ? (p - 3 * (k + 1)) * 0.4 : 0); if (q > b) { b = q; w = k; } }); return [b, w]; }
+  var ROLL = []; for (var n = 0; n < 6; n++) { var map = {}; (function rec(k, a) { if (!k) { var z = a.slice().sort().join(''); map[z] = (map[z] || 0) + 1; return; } for (var v = 1; v < 7; v++) rec(k - 1, a.concat(v)); })(n, []); ROLL.push(Object.keys(map).map(function (z) { return [z.split('').filter(Boolean).map(Number), map[z] / Math.pow(6, n)]; })); }
+  /** Expected value of every way to hold, one roll ahead. */
+  function hold(d, card) { var b = null, seen = {}; for (var m = 0; m < 32; m++) { var h = d.filter(function (_, i) { return m >> i & 1; }), key = h.slice().sort().join(''); if (seen[key]) continue; seen[key] = 1; var e = 0; ROLL[5 - h.length].forEach(function (r) { e += r[1] * worth(h.concat(r[0]), card)[0]; }); if (!b || e > b[0] + 1e-9) b = [e, m]; } return b[1]; }
+  var A = AK({ w: 390, h: 600, title: 'Five Dice', eyebrow: 'Solo or against the computer', sub: 'Roll up to three times, keeping the dice you like. Then fill one row of your card. Thirteen rounds, highest total wins.', hint: 'Tap dice to keep them, then roll',
+    options: [{ label: 'Solo', arg: 'solo' }, { label: 'Against the computer', arg: 'ai' }, { label: '2 players', arg: 'two' }], hud: [['Round', function () { return Math.min(13, s.r + 1) + '/13'; }], ['Best', function () { return VT.getBest() || '–'; }]],
+    reset: function (m) { s = { m: m, r: 0, t: 0, d: [1, 2, 3, 4, 5], keep: 0, left: 3, roll: 0, card: (m === 'solo' ? [0] : [0, 1]).map(function () { return Array(13).fill(null); }), wait: 0 }; if (VT.preview) { s.m = 'ai'; s.card = [[3, null, 9, 12, null, 24, 23, null, 25, null, 40, null, null], [null, 6, 9, null, 15, 18, null, 24, null, 30, null, null, 21]]; s.d = [4, 4, 4, 2, 6]; s.keep = 7; s.left = 1; s.r = 7; } },
+    update: function (dt) { if (s.roll > 0) { s.roll -= dt; s.tick = (s.tick || 0) - dt; if (s.tick <= 0) { s.tick = 0.06; s.show = s.d.map(function (v, i) { return s.keep >> i & 1 ? v : VT.randInt(1, 6); }); VT.beep(VT.rand(180, 320), 0.02, 'triangle', 0.04); } if (s.roll <= 0) { s.show = null; if (ai()) s.wait = 0.55; } } if (s.wait && (s.wait -= dt) <= 0) { s.wait = 0; think(); } }, draw: draw });
+  function ai() { return s.m === 'ai' && s.t === 1; }
+  function roll() { if (s.roll > 0 || !s.left || (s.keep === 31 && s.left < 3)) return; if (s.left === 3) s.keep = 0; s.left--; s.d = s.d.map(function (v, i) { return s.keep >> i & 1 ? v : VT.randInt(1, 6); }); s.roll = VT.reducedMotion ? 0.05 : 0.5; VT.buzz(15); }
+  function think() { if (s.left === 3) return roll(); if (s.left) { var h = hold(s.d, s.card[1]); if (h !== 31) { s.keep = h; return roll(); } } put(worth(s.d, s.card[1])[1]); }
+  function put(k) {
+    var c = s.card[s.t]; if (s.left === 3 || s.roll > 0 || c[k] !== null) return; c[k] = pts(s.d, k); var z = cells()[k]; A.pop(z[0], z[1] - 10, '+' + c[k], '#ffe27a', 24); VT.beep(c[k] ? 520 : 180, 0.12, 'triangle', 0.08); if (c[k] >= 40) A.burst(A.W / 2, A.H * 0.7, ['#ffe27a', '#fff', '#e5383b'], 36, 340); s.t++; if (s.t === s.card.length) { s.t = 0; s.r++; } s.left = 3; s.keep = 0;
+    if (s.r === 13) { var a = total(s.card[0]), b = s.card[1] && total(s.card[1]), best = VT.submit(s.m === 'two' ? Math.max(a, b) : a); if (s.m === 'ai' && a > b) VT.submit((VT.getBest('wins') || 0) + 1, { key: 'wins' }); s.r = 12.5; return A.end(best.isNew && !best.first ? 'New best' : 'Card full', b === undefined ? [['Best', best.best, true]] : [[s.m === 'ai' ? 'You' : 'Player 1', a], [s.m === 'ai' ? 'Computer' : 'Player 2', b]], b === undefined ? a + ' points' : a === b ? 'Draw' : a > b ? (s.m === 'ai' ? 'You win' : 'Player 1 wins') : s.m === 'ai' ? 'Computer wins' : 'Player 2 wins'); } if (ai()) s.wait = 0.8;
+  }
+  function wide() { return A.W > A.H * 1.05; }
+  function geo() { if (wide()) { var h = Math.min(38, (A.H - 24) / 15), w = Math.min(420, A.W * 0.46); return { x: A.W / 2 - w + 20 - 10, y: (A.H - h * 15) / 2, w: w, h: h, d: Math.min(64, A.W * 0.07), dx: A.W / 2 + 40, dy: A.H * 0.42 }; } h = Math.min(33, (A.H - 182) / 15); w = Math.min(A.W - 20, 440); return { x: (A.W - w) / 2, y: 8, w: w, h: h, d: Math.min(60, (A.W - 60) / 5), dx: 0, dy: h * 15 + 60 }; }
+  function dice() { var G = geo(), g = G.d * 1.18, cx = wide() ? G.dx + g * 2.4 : A.W / 2; return [0, 1, 2, 3, 4].map(function (i) { return [cx + (i - 2) * g, G.dy]; }); } function btn() { var G = geo(), q = dice()[2]; return [q[0], G.dy + G.d * 0.5 + 44]; }
+  function cells() { var G = geo(); return CAT.map(function (_, i) { return [G.x + G.w / 2, G.y + G.h * ((i < 6 ? 1 : 2) + i + 0.5)]; }); }
+  var PIP = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
+  function draw(c) {
+    var G = geo(), n = s.card.length, cw = Math.min(74, G.w * 0.2), my = !ai() && !A.over; bg(c, A.W, A.H); AK.rr(c, G.x - 4, G.y - 4, G.w + 8, G.h * 15 + 8, 12, '#fbf7ea'); var X = function (p) { return G.x + G.w - cw * (n - p) + cw / 2; }, y = function (r) { return G.y + G.h * (r + 0.5); }; s.card.forEach(function (_, p) { if (p === s.t && !A.over) AK.rr(c, X(p) - cw / 2 + 2, G.y + 2, cw - 4, G.h - 4, 7, '#2f8a4c'); AK.text(c, s.m === 'two' ? 'P' + (p + 1) : p ? 'Comp' : 'You', X(p), y(0) + 1, 13, p === s.t && !A.over ? '#fff' : '#4b5b4d', 700); });
+    c.textAlign = 'left'; CAT.forEach(function (t, i) { var r = i < 6 ? i + 1 : i + 2; if (i % 2) { c.fillStyle = 'rgba(20,80,50,.06)'; c.fillRect(G.x, G.y + G.h * r, G.w, G.h); } c.font = '600 ' + Math.min(15, G.h * 0.48) + 'px system-ui'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillStyle = '#23372b'; c.fillText(t, G.x + 10, y(r) + 1); s.card.forEach(function (k, p) { if (k[i] !== null) AK.text(c, k[i], X(p), y(r) + 1, 15, '#16281d', 700); else if (p === s.t && s.left < 3 && s.roll <= 0 && !A.over) { var v = pts(s.d, i); AK.rr(c, X(p) - cw / 2 + 5, G.y + G.h * r + 3, cw - 10, G.h - 6, 6, v ? 'rgba(47,138,76,.2)' : 'rgba(0,0,0,.05)'); AK.text(c, v, X(p), y(r) + 1, 14, v ? '#1f7a40' : '#9aa79d'); } }); });
+    [7, 14].forEach(function (r) { c.fillStyle = '#e4dcc2'; c.fillRect(G.x, G.y + G.h * r, G.w, G.h); c.font = '700 ' + Math.min(14, G.h * 0.46) + 'px system-ui'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillStyle = '#23372b'; s.card.forEach(function (k, p) { var up = k.slice(0, 6).reduce(function (a, v) { return a + (v || 0); }, 0); AK.text(c, r === 7 ? (up >= 63 ? '+35' : up + '/63') : total(k), X(p), y(r) + 1, r === 7 ? 13 : 16, '#23372b', 700); }); c.font = '700 14px system-ui'; c.textAlign = 'left'; c.fillStyle = '#23372b'; c.fillText(r === 7 ? 'Bonus 35 at 63' : 'Total', G.x + 10, y(r) + 1); });
+    var D = dice(), z = G.d; D.forEach(function (p, i) { var k = s.keep >> i & 1, v = (s.show || s.d)[i], rot = s.roll > 0 && !k ? Math.sin(A.t * 40 + i) * 0.25 : 0; c.save(); c.translate(p[0], p[1] - (k ? 9 : 0)); c.rotate(rot); if (s.left === 3) c.globalAlpha = 0.45; AK.rr(c, -z / 2 + 2, -z / 2 + 5, z, z, z * 0.2, 'rgba(0,0,0,.3)'); if (k) AK.rr(c, -z / 2 - 4, -z / 2 - 4, z + 8, z + 8, z * 0.24, '#f2d16b'); AK.rr(c, -z / 2, -z / 2, z, z, z * 0.2, '#d9d2c0'); AK.rr(c, -z / 2, -z / 2, z, z - 4, z * 0.2, '#fffdf7'); PIP[v].forEach(function (q) { AK.disc(c, (q % 3 - 1) * z * 0.27, ((q / 3 | 0) - 1) * z * 0.27 - 2, z * 0.09, v === 1 ? '#e5383b' : '#23262d'); }); c.restore(); if (k) AK.text(c, 'Kept', p[0], p[1] + z / 2 + 9, 12, '#f2d16b', 700); });
+    var b = btn(), on = my && s.left && s.roll <= 0; AK.rr(c, b[0] - 100, b[1] - 22, 200, 44, 22, on ? '#f2d16b' : 'rgba(255,255,255,.14)'); AK.text(c, ai() ? 'Computer is playing' : s.left === 3 ? 'Roll' : s.left ? 'Roll again (' + s.left + ' left)' : 'Pick a row', b[0], b[1] + 1, 16, on ? '#14210f' : 'rgba(255,255,255,.8)', 700);
+    if (A.cur >= 0) { var q = list()[A.cur]; c.strokeStyle = '#5cb3ff'; c.lineWidth = 3; if (A.cur < 5) c.strokeRect(q[0] - z / 2 - 6, q[1] - z / 2 - 15, z + 12, z + 20); else if (A.cur === 5) c.strokeRect(q[0] - 104, q[1] - 26, 208, 52); else c.strokeRect(G.x, q[1] - G.h / 2, G.w, G.h); }
+  }
+  function list() { return dice().concat([btn()], cells()); }
+  A.points({ list: list, r: 1, dist: function (p, z) { var G = geo(), i = list().findIndex(function (q) { return q[0] === z[0] && q[1] === z[1]; }), w = i < 5 ? G.d * 0.6 : i === 5 ? 104 : G.w / 2, h = i < 5 ? G.d * 0.72 : i === 5 ? 26 : G.h / 2; return Math.max(Math.abs(p.x - z[0]) / w, Math.abs(p.y - z[1]) / h); }, tap: function (i) { if (ai() || s.roll > 0) return; if (i === 5) return roll(); if (i < 5) { if (s.left < 3 && s.left) { s.keep ^= 1 << i; VT.beep(s.keep >> i & 1 ? 520 : 360, 0.03, 'triangle', 0.06); } return; } put(i - 6); } });
+  A.key({ KeyR: function () { if (!ai()) roll(); } });
+  A.boot();
+})();
+</script>
+</body>
+</html>

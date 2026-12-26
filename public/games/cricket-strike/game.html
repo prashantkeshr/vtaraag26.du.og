@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en" data-voltara-game data-vt-scene data-vt-theme="felt">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Cricket Strike — VOLTARA</title>
+<link rel="canonical" href="https://voltara.dhurta.com/games/cricket-strike/" />
+<script src="../_shared/themes.js"></script>
+<link rel="stylesheet" href="../_shared/vt.css" />
+<link rel="stylesheet" href="../_shared/table.css" />
+<style>
+
+</style>
+</head>
+<body>
+<div class="vt-app">
+  <div class="vt-hud" id="hud">
+
+  </div>
+  <div class="vt-stage" id="stage">
+    <canvas class="vt-canvas" id="c" role="img" aria-label="Cricket Strike game area"></canvas>
+    <div class="vt-overlay" id="ov" hidden></div>
+  </div>
+</div>
+<script src="../_shared/vt.js"></script>
+<script src="../_shared/table.js"></script>
+<script src="../_shared/arcade.js"></script>
+<script>
+(function () {
+  var s, OV = 3, LINE = 0.86, sky = AK.sky(['#3f8fd8', '#a9d8f5', '#d6eef8']);
+  var A = AK({ w: 400, h: 600, title: 'Cricket Strike', sub: 'Three overs, three wickets. Tap as the ball reaches the bat: the left side plays it along the ground, the right side goes for the big hit.', hint: 'Left arrow: ground shot. Right arrow: big hit',
+    hud: [['Overs', function () { return (s.balls / 6 | 0) + '.' + s.balls % 6 + '/' + OV; }], ['Wickets', function () { return s.out + '/3'; }]], score: function () { return s.runs; },
+    reset: function () { s = { runs: 0, balls: 0, out: 0, wait: 1.1, st: 'wait', swing: 0, four: 0, six: 0, log: [], hit: null, stump: 0 }; },
+    update: function (dt) {
+      s.swing = Math.max(0, s.swing - dt * 3.4); if (s.st === 'wait') { s.wait -= dt; if (s.wait <= 0) bowl(); }
+      else if (s.st === 'ball') { s.z += dt / s.dur; if (VT.preview && s.z > LINE - 0.004) swing(true, 0); if (s.st === 'ball' && s.z > 1.02) past(); }
+      else { s.hit.t += dt; if (s.hit.t > s.hit.end) { s.st = 'wait'; s.wait = 0.75; if (VT.preview) return; if (s.out >= 3 || s.balls >= OV * 6) finish(); } }
+    }, draw: draw });
+  function bowl() { var d = s.balls / (OV * 6), slow = Math.random() < 0.25; s.dur = (slow ? 1.55 : VT.rand(1.02, 1.25)) - d * 0.22; s.z = 0; s.st = 'ball'; s.swung = false; s.lx = VT.rand(-0.7, 0.7); s.bend = VT.rand(-0.5, 0.5); s.pitch = VT.rand(0.5, 0.68); s.kind = slow ? 'Slower ball' : ''; VT.beep(240, 0.05, 'triangle', 0.05); }
+  /** Seconds early (−) or late (+) decide the shot. */
+  function swing(big, force) {
+    if (s.st !== 'ball' || s.swung) return; s.swung = true; s.swing = 1; s.big = big; var off = force === undefined ? (s.z - LINE) * s.dur : force, q = Math.abs(off); if (q > (big ? 0.135 : 0.17)) return VT.beep(200, 0.06, 'sine', 0.04);
+    var runs, how, r = Math.random();
+    if (big) { if (q < 0.042) { runs = 6; how = 'Six!'; } else if (q < 0.078) { runs = r < 0.7 ? 4 : 2; how = runs === 4 ? 'Four!' : 'Two'; } else if (r < 0.55) { runs = 0; how = 'Caught'; } else { runs = 1; how = 'One'; } }
+    else { if (q < 0.04) { runs = 4; how = 'Four!'; } else if (q < 0.08) { runs = 2; how = 'Two'; } else if (q < 0.13) { runs = 1; how = 'One'; } else { runs = 0; how = 'Fielded'; } }
+    var a = VT.clamp(off / 0.13, -1, 1) * -0.95 + VT.rand(-0.12, 0.12); s.hit = { t: 0, end: runs === 6 ? 1.7 : 1.25, a: a, big: big, runs: runs, out: how === 'Caught', x: bx(LINE), y: by(LINE) }; done(runs, how, how === 'Caught'); VT.beep(runs >= 4 ? 520 : 380, 0.07, 'square', 0.07); if (runs === 6) A.shake(5); VT.buzz(runs >= 4 ? 25 : 12);
+  }
+  function past() { var out = Math.abs(s.lx + s.bend) < 0.42; s.hit = { t: 0, end: 1.05, miss: true, out: out, x: bx(1), y: by(1) }; if (out) { s.stump = 1; VT.beep(120, 0.3, 'square', 0.07); } done(0, out ? 'Bowled' : 'Missed', out); }
+  function done(r, how, out) { s.st = 'after'; s.balls++; s.runs += r; if (out) s.out++; if (r === 4) s.four++; if (r === 6) s.six++; s.log.push(out ? 'W' : r); A.pop(A.W / 2, A.H * 0.36, how, out ? '#ff8f8f' : r >= 4 ? '#ffe27a' : '#fff', r >= 4 || out ? 40 : 28); if (r >= 4) { A.burst(A.W / 2, A.H * 0.36, ['#ffe27a', '#fff', '#5fd48c'], 26, 300); setTimeout(function () { VT.beep(784, 0.18, 'triangle', 0.08); }, 130); } }
+  function finish() { A.end(s.out >= 3 ? 'All out' : 'Innings over', [['Fours', s.four], ['Sixes', s.six]], s.runs + ' for ' + s.out); }
+  // Perspective: z 0 is the bowler, 1 the stumps in front of us.
+  function hz() { return A.H * 0.3; } function per(z) { return Math.pow(z, 1.7); }
+  function gy(z) { return hz() + 34 + per(z) * (A.H * 0.8 - hz() - 34); } function sc(z) { return 0.24 + per(z) * 0.76; }
+  function bx(z) { var after = Math.max(0, z - s.pitch) / (1 - s.pitch); return A.W / 2 + (s.lx * z + s.bend * after) * 44 * sc(z); }
+  function by(z) { var h = z < s.pitch ? 86 * Math.cos(z / s.pitch * Math.PI / 2) : 62 * Math.sin(Math.min(1, (z - s.pitch) / (1 - s.pitch)) * Math.PI * 0.62); return gy(z) - h * sc(z) - 4; }
+  function man(c, x, y, k, col, arm) { c.save(); c.translate(x, y); c.scale(k, k); c.fillStyle = 'rgba(0,0,0,.2)'; c.beginPath(); c.ellipse(0, 0, 17, 4, 0, 0, 7); c.fill(); AK.rr(c, -9, -30, 7, 30, 3, '#f1f3f5'); AK.rr(c, 2, -30, 7, 30, 3, '#f1f3f5'); AK.rr(c, -12, -62, 24, 36, 8, col); c.strokeStyle = '#c98f62'; c.lineWidth = 6; c.beginPath(); c.moveTo(10, -56); c.lineTo(10 + Math.sin(arm) * 24, -56 - Math.cos(arm) * 24); c.moveTo(-10, -56); c.lineTo(-17, -36); c.stroke(); AK.disc(c, 0, -72, 9, '#c98f62'); AK.rr(c, -10, -82, 20, 9, 5, col); c.restore(); }
+  function stumps(c, x, y, k, fall) { c.save(); c.translate(x, y); c.scale(k, k); [-9, 0, 9].forEach(function (d, i) { c.save(); c.translate(d, 0); c.rotate(fall * [-0.5, 0.12, 0.6][i]); AK.rr(c, -2.2, -52, 4.4, 52, 2, '#f0cd8b'); c.restore(); }); if (!fall) AK.rr(c, -13, -55, 26, 4, 2, '#d9a14e'); c.restore(); }
+  function draw(c) {
+    var h = hz(), cx = A.W / 2; sky(c, A.W, A.H); c.fillStyle = '#4b5a78'; c.fillRect(-20, h - 74, A.W + 40, 76); var pal = ['#ffd84a', '#ff6b6b', '#5fb7ff', '#fff', '#5fd48c']; for (var r = 0; r < 5; r++) for (var i = 0; i < A.W / 11 + 1; i++) { c.fillStyle = pal[(i * 7 + r * 5) % 5]; c.globalAlpha = 0.85; c.fillRect(i * 11 + (r & 1) * 5, h - 68 + r * 12 + Math.sin(A.t * 6 + i) * (s.hit && s.hit.runs >= 4 ? 3 : 0.4), 5.5, 7); } c.globalAlpha = 1; c.fillStyle = '#e9eef2'; c.fillRect(-20, h - 6, A.W + 40, 9);
+    c.fillStyle = '#4fa049'; c.fillRect(-20, h + 2, A.W + 40, A.H); for (i = 0; i < 9; i += 2) { c.fillStyle = 'rgba(255,255,255,.07)'; var y0 = h + 2 + Math.pow(i / 9, 1.8) * (A.H - h), y1 = h + 2 + Math.pow((i + 1) / 9, 1.8) * (A.H - h); c.fillRect(-20, y0, A.W + 40, y1 - y0); }
+    var t = gy(0) - 6, b = A.H * 0.86; AK.poly(c, [[cx - 24, t], [cx + 24, t], [cx + 118, b], [cx - 118, b]], '#dcbf8a'); AK.poly(c, [[cx - 9, t], [cx + 9, t], [cx + 42, b], [cx - 42, b]], '#e8cf9f'); c.strokeStyle = '#fff'; c.lineWidth = 3; var cr = gy(0.88), cw = 24 + (cr - t) / (b - t) * 94; c.beginPath(); c.moveTo(cx - cw, cr); c.lineTo(cx + cw, cr); c.stroke();
+    [[-0.36, 0.1], [0.38, 0.16], [-0.44, 0.34]].forEach(function (f) { man(c, cx + f[0] * A.W, gy(f[1]) + 6, 0.42 + f[1] * 0.5, '#e5484d', 2.6); });
+    stumps(c, cx + 17, gy(0) + 2, 0.3, 0); var bowlA = s.st === 'ball' ? Math.min(2.8, s.z * 14) : s.st === 'wait' && s.wait < 0.4 ? -(0.4 - s.wait) * 7 : -0.4; man(c, cx - 12, gy(0) + 4, 0.5, '#e5484d', bowlA);
+    var H = s.hit, ball = function (x, y, k) { AK.disc(c, x, y, 9 * k + 1, '#8f1620'); AK.disc(c, x - 1, y - 1, 7.4 * k + 1, '#d9303c'); };
+    if (s.st === 'ball') { c.fillStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.ellipse(bx(s.z), gy(s.z), 9 * sc(s.z), 3 * sc(s.z), 0, 0, 7); c.fill(); if (s.z < 0.93) ball(bx(s.z), by(s.z), sc(s.z)); }
+    if (s.st === 'after' && !H.miss) { var u = Math.min(1, H.t / (H.end * 0.85)), far = H.runs === 6 ? 1.2 : H.runs === 4 ? 1 : 0.5 + H.runs * 0.13, X = H.x + Math.sin(H.a) * u * A.W * 0.62 * far, Y = H.y + (h + (H.runs === 6 ? -90 : 6 + (1 - far) * 90) - H.y) * (1 - Math.pow(1 - u, 1.8)) - (H.big ? Math.sin(u * Math.PI) * 120 : 0); ball(X, Y, 1 - u * 0.75); }
+    stumps(c, cx, A.H * 0.86, 1.25, s.stump ? 1 : 0); if (s.st === 'wait' && s.stump) s.stump = 0;
+    // Batter
+    var B = s.swing, bxp = cx - 62, byp = A.H * 0.9, an = B ? (B > 0.5 ? (1 - B) * 2 : 1) : 0, ang = 0.55 - an * 2.7; man(c, bxp, byp, 1.75, '#2b62d9', 1.9); c.save(); c.translate(bxp + 28, byp - 84); c.rotate(ang + 0.35); AK.rr(c, -3.5, 0, 7, 26, 3, '#33363d'); AK.rr(c, -9, 22, 18, 66, 6, '#e9c48b'); AK.rr(c, -9, 22, 7, 66, 4, '#f7dcae'); c.restore();
+    AK.rr(c, bxp - 22, byp - 145, 34, 14, 7, '#1d469e');
+    c.font = '600 14px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; [['Ground shot', 0.25], ['Big hit', 0.75]].forEach(function (q) { AK.rr(c, A.W * q[1] - 58, A.H - 40, 116, 28, 14, 'rgba(8,30,18,.55)'); c.fillStyle = '#fff'; c.fillText(q[0], A.W * q[1], A.H - 25.5); });
+    s.log.slice(-6).forEach(function (v, i, a) { var x = cx + (i - (a.length - 1) / 2) * 30; AK.disc(c, x, 26, 12, v === 'W' ? '#d9303c' : v >= 4 ? '#f2b10c' : 'rgba(8,30,18,.55)'); c.fillStyle = '#fff'; c.font = '700 13px system-ui'; c.fillText(v === 0 ? '•' : v, x, 26.5); });
+  }
+  A.down(function (p) { swing(p.x > A.W / 2); }); function g() { swing(false); } function b() { swing(true); }
+  A.key({ ArrowLeft: g, KeyA: g, ArrowRight: b, KeyD: b, Space: b });
+  A.boot();
+})();
+</script>
+</body>
+</html>

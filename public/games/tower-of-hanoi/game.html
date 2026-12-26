@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en" data-voltara-game data-vt-scene data-vt-theme="felt">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Tower of Hanoi — VOLTARA</title>
+<link rel="canonical" href="https://voltara.dhurta.com/games/tower-of-hanoi/" />
+<script src="../_shared/themes.js"></script>
+<link rel="stylesheet" href="../_shared/vt.css" />
+<link rel="stylesheet" href="../_shared/table.css" />
+<style>
+
+</style>
+</head>
+<body>
+<div class="vt-app">
+  <div class="vt-hud" id="hud">
+
+  </div>
+  <div class="vt-stage" id="stage">
+    <canvas class="vt-canvas" id="c" role="img" aria-label="Tower of Hanoi game area"></canvas>
+    <div class="vt-overlay" id="ov" hidden></div>
+  </div>
+</div>
+<script src="../_shared/vt.js"></script>
+<script src="../_shared/table.js"></script>
+<script src="../_shared/arcade.js"></script>
+<script>
+(function () {
+  var s, bg = AK.sky(['#143d3a', '#1c5650', '#2a6f63']);
+  var A = AK({ w: 390, h: 420, title: 'Tower of Hanoi', eyebrow: 'The classic from 1883', sub: 'Move the whole tower to the peg on the right. One disc at a time, and never a larger disc on a smaller one.', hint: 'Drag a disc, or tap two pegs. Keys 1, 2 and 3',
+    options: [3, 4, 5, 6, 7, 8].map(function (n) { return { label: n + ' discs', arg: n }; }), best: function (n) { return 'd' + n; }, lower: true, label: 'Moves', score: function () { return s.n; }, hud: [['Fewest', function () { return Math.pow(2, s.d) - 1; }]],
+    tools: [['Undo', function () { if (s.hist.length) { var h = s.hist.pop(); s.p[h[0]].push(s.p[h[1]].pop()); s.sel = -1; s.n--; } }], ['Hint', function () { var m = next(); if (m) { s.sel = m[0]; s.show = m[1]; s.ht = 1.6; } }]],
+    size: function () { if (s) s.v = {}; }, reset: function (d) { s = { d: VT.preview ? 6 : d, p: [[], [], []], n: 0, sel: -1, hist: [], v: {} }; for (var i = s.d; i > 0; i--) s.p[0].push(i); if (VT.preview) for (i = 0; i < 37; i++) { var m = next(); move(m[0], m[1]); } }, update: function (dt) { if (s.ht) { s.ht -= dt; if (s.ht <= 0) { s.ht = 0; s.show = undefined; } } ease(dt); }, after: function (dt) { ease(dt); }, draw: draw });
+  function ease(dt) { for (var i = 0; i < 3; i++) s.p[i].forEach(function (d, k) { var t = spot(i, k), v = s.v[d]; if (!v) { s.v[d] = t; return; } var f = Math.min(1, dt * 16); v[0] += (t[0] - v[0]) * f; v[1] += (t[1] - v[1]) * f; }); }
+  /** The next move of a shortest solution from any position. */
+  function next() { var at = [], i; s.p.forEach(function (p, k) { p.forEach(function (d) { at[d] = k; }); }); var t = 2, m = null; for (i = s.d; i > 0; i--) { if (at[i] !== t) { m = [at[i], t]; t = 3 - at[i] - t; } } return m; }
+  function ok(a, b) { var x = s.p[a], y = s.p[b]; return a !== b && x.length && (!y.length || y[y.length - 1] > x[x.length - 1]); }
+  function move(a, b) { s.p[b].push(s.p[a].pop()); s.hist.push([a, b]); s.n++; s.show = undefined; VT.beep(240 + (9 - s.p[b][s.p[b].length - 1]) * 45, 0.07, 'triangle', 0.08); VT.buzz(8); if (s.p[2].length === s.d && !VT.preview) { A.burst(A.W * 5 / 6, A.H / 2, ['#ffd84a', '#fff', '#ff8a5c'], 40, 340); VT.beep(784, 0.3, 'triangle', 0.08); var m = Math.pow(2, s.d) - 1; A.end(s.n === m ? 'Perfect: fewest moves' : 'Tower moved', [['Fewest', m]], s.n + ' moves'); } }
+  function tap(i, drop) { if (s.sel < 0) { if (s.p[i].length) { s.sel = i; VT.beep(440, 0.03, 'sine', 0.05); } return; } var a = s.sel; s.sel = -1; if (a === i) { if (drop) s.sel = -1; return; } if (ok(a, i)) move(a, i); else { VT.beep(150, 0.1, 'triangle', 0.06); A.pop(px(i), A.H * 0.2, 'Too big', '#ffb4a8', 20); } }
+  function px(i) { var w = Math.min(A.W, 860); return A.W / 2 + (i - 1) * w / 3; } function dh() { return Math.min(34, A.H * 0.5 / Math.max(6, s.d)); } function base() { return A.H * 0.8; }
+  function spot(i, k) { return [px(i), base() - dh() * (k + 0.5)]; } function width(d) { return Math.min(A.W, 860) / 3 * (0.3 + 0.62 * d / s.d); }
+  function draw(c) {
+    bg(c, A.W, A.H); var b = base(), h = dh(), top = b - h * (Math.max(6, s.d) + 1.2), w = Math.min(A.W, 860); AK.wood(c, A.W / 2 - w / 2 + 6, b, w - 12, 26, 9, '#8a5328', 'rgba(50,25,8,.3)'); AK.rr(c, A.W / 2 - w / 2 + 6, b, w - 12, 6, 3, '#b97a45');
+    for (var i = 0; i < 3; i++) { if (s.show === i || A.cur === i) AK.rr(c, px(i) - w / 6 + 6, top - 16, w / 3 - 12, b - top + 14, 14, 'rgba(255,226,122,.16)'); AK.rr(c, px(i) - 6, top, 12, b - top + 2, 6, '#a8683a'); AK.rr(c, px(i) - 6, top, 4, b - top + 2, 3, '#d09a63'); AK.text(c, i === 2 ? 'Finish' : i + 1, px(i), b + 44, 15, 'rgba(255,255,255,.75)'); }
+    for (i = 0; i < 3; i++) s.p[i].forEach(function (d, k) { var v = s.v[d] || spot(i, k), x = v[0], y = v[1], W = width(d), hue = 8 + (d - 1) * 330 / Math.max(6, s.d), lift = i === s.sel && k === s.p[i].length - 1; if (lift) { if (A.hold && A.hold.on) { x = A.hold.x; y = A.hold.y - 14; } else y = top - h * 0.9; } AK.rr(c, x - W / 2, y - h / 2 + 1.5, W, h - 2, h * 0.42, 'hsl(' + hue + ',62%,38%)'); AK.rr(c, x - W / 2, y - h / 2 + 1.5, W, h - 6, h * 0.38, 'hsl(' + hue + ',72%,56%)'); AK.rr(c, x - W / 2 + h * 0.3, y - h / 2 + 5, W - h * 0.6, h * 0.18, h * 0.09, 'rgba(255,255,255,.4)'); AK.text(c, d, x, y + 1, h * 0.46, 'rgba(255,255,255,.95)', 700); });
+  }
+  A.points({ list: function () { return [0, 1, 2].map(function (i) { return [px(i), A.H / 2]; }); }, drag: true, tap: tap, r: 1, dist: function (p, z) { return Math.abs(p.x - z[0]) / (Math.min(A.W, 860) / 6); } });
+  [1, 2, 3].forEach(function (n) { var m = {}; m['Digit' + n] = m['Numpad' + n] = function () { tap(n - 1); }; A.key(m); });
+  A.boot();
+})();
+</script>
+</body>
+</html>

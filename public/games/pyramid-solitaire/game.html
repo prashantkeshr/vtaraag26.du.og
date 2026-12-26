@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en" data-voltara-game data-vt-scene data-vt-theme="felt">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Pyramid Solitaire — VOLTARA</title>
+<link rel="canonical" href="https://voltara.dhurta.com/games/pyramid-solitaire/" />
+<script src="../_shared/themes.js"></script>
+<link rel="stylesheet" href="../_shared/vt.css" />
+<link rel="stylesheet" href="../_shared/table.css" />
+<style>
+
+</style>
+</head>
+<body>
+<div class="vt-app">
+  <div class="vt-hud" id="hud">
+
+  </div>
+  <div class="vt-stage" id="stage">
+    <canvas class="vt-canvas" id="c" role="img" aria-label="Pyramid Solitaire game area"></canvas>
+    <div class="vt-overlay" id="ov" hidden></div>
+  </div>
+</div>
+<script src="../_shared/vt.js"></script>
+<script src="../_shared/table.js"></script>
+<script src="../_shared/arcade.js"></script>
+<script>
+(function () {
+  var s, R = ['', 'A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'], bg = AK.sky(['#17714a', '#0a3d27']);
+  var A = AK({ w: 390, h: 540, title: 'Pyramid Solitaire', sub: 'Remove pairs of uncovered cards that add up to 13. Jacks are 11, queens 12, and a king goes on its own. Clear the pyramid to win.', hint: 'Tap two cards, or drag one onto the other', best: 'wins',
+    hud: [['Left', function () { return s.p.filter(Boolean).length; }], ['Deals', function () { return s.pass; }], ['Wins', function () { return VT.getBest('wins') || 0; }]], tools: [['Undo', undo], ['Hint', hint], ['New', function () { A.start(); }]],
+    reset: function () { var d = []; for (var i = 0; i < 52; i++) d.push({ r: i % 13 + 1, s: i / 13 | 0 }); VT.shuffle(d); s = { p: d.slice(0, 28), st: d.slice(28), w: [], pass: 2, sel: -1, hist: [], t: 0, fly: [], hint: null }; if (VT.preview) { for (i = 27; i > 22; i--) s.p[i] = null; for (i = 0; i < 6; i++) s.w.push(s.st.pop()); } }, update: function (dt) { s.fly.forEach(function (f) { f.t += dt * 3; }); s.fly = s.fly.filter(function (f) { return f.t < 1; }); }, after: function (dt) { s.fly.forEach(function (f) { f.t += dt * 3; }); }, draw: draw });
+  function row(i) { var r = 0; while ((r + 1) * (r + 2) / 2 <= i) r++; return r; } function kids(i) { var r = row(i); return r === 6 ? [] : [i + r + 1, i + r + 2]; } function open(i) { return s.p[i] && kids(i).every(function (k) { return !s.p[k]; }); }
+  // Slots 0–27 pyramid, 28 stock, 29 waste.
+  function card(i) { return i < 28 ? (open(i) ? s.p[i] : null) : i === 29 ? s.w[s.w.length - 1] : null; } function save() { s.hist.push({ p: s.p.slice(), st: s.st.slice(), w: s.w.slice(), pass: s.pass }); if (s.hist.length > 200) s.hist.shift(); s.hint = null; }
+  function undo() { var h = s.hist.pop(); if (!h) return; s.p = h.p; s.st = h.st; s.w = h.w; s.pass = h.pass; s.sel = -1; s.hint = null; }
+  function drop1(i) { var P = pos(), c = card(i); s.fly.push({ c: c, x: P[i][0], y: P[i][1], t: 0 }); if (i < 28) s.p[i] = null; else s.w.pop(); }
+  function pairs() { var o = [], a = []; for (var i = 0; i < 30; i++) { var c = card(i); if (!c) continue; if (c.r === 13) o.push([i]); a.forEach(function (j) { if (card(j).r + c.r === 13) o.push([j, i]); }); a.push(i); } return o; }
+  function take(l) { save(); l.sort(function (a, b) { return b - a; }).forEach(drop1); s.sel = -1; VT.beep(560, 0.1, 'triangle', 0.08); VT.buzz(10); if (!s.p.some(Boolean)) { VT.submit((VT.getBest('wins') || 0) + 1, { key: 'wins' }); A.burst(A.W / 2, A.H * 0.4, ['#ffe27a', '#fff', '#e5383b'], 50, 380); VT.beep(784, 0.3, 'triangle', 0.08); return A.end('Pyramid cleared', [['Cards unused', s.st.length + s.w.length]], 'You win'); } dead(); }
+  function dead() { if (pairs().length || s.st.length || (s.pass && s.w.length)) return; A.end('No moves left', [['Cards left', s.p.filter(Boolean).length]], 'So close'); }
+  function tap(i, drop) {
+    if (i === 28) { if (drop) return; s.sel = -1; if (s.st.length) { save(); s.w.push(s.st.pop()); VT.beep(340, 0.05, 'triangle', 0.06); } else if (s.pass && s.w.length) { save(); s.pass--; s.st = s.w.reverse(); s.w = []; VT.beep(260, 0.12, 'triangle', 0.06); } else return VT.beep(160, 0.05, 'triangle', 0.05); return dead(); }
+    var c = card(i); if (!c) { if (!drop) { s.sel = -1; VT.beep(160, 0.05, 'triangle', 0.04); } return; } if (c.r === 13 && !drop) return take([i]); if (s.sel >= 0 && s.sel !== i && card(s.sel) && card(s.sel).r + c.r === 13) return take([s.sel, i]); if (drop) { s.sel = -1; return VT.beep(160, 0.06, 'triangle', 0.05); } s.sel = s.sel === i ? -1 : i; VT.beep(480, 0.03, 'sine', 0.05);
+  }
+  function hint() { var p = pairs(); s.hint = { l: p.length ? p[0] : [28], t: A.t }; }
+  function geo() { var wide = A.W > A.H * 1.15, w = wide ? Math.min((A.H - 24) / 5.0, A.W / 10.5) : Math.min((A.W - 14) / 7.4, (A.H - 30) / 7.2); return { w: w, h: w * 1.4, wide: wide }; }
+  function pos() { var G = geo(), o = [], gx = G.w * 1.06, dy = G.h * (G.wide ? 0.43 : 0.52), H = G.h + dy * 6, y0 = G.wide ? (A.H - H) / 2 : Math.max(8, (A.H - H - G.h - 34) / 2); for (var i = 0; i < 28; i++) { var r = row(i), k = i - r * (r + 1) / 2; o.push([A.W / 2 + (k - r / 2) * gx, y0 + G.h / 2 + r * dy]); } if (G.wide) o.push([A.W / 2 - gx * 4.3, y0 + G.h * 0.6], [A.W / 2 - gx * 3.15, y0 + G.h * 0.6]); else o.push([A.W / 2 - gx * 0.62, y0 + H + 26 + G.h / 2], [A.W / 2 + gx * 0.62, y0 + H + 26 + G.h / 2]); return o; }
+  var SU = ['M50 6C58 30 92 42 92 66C92 84 70 88 58 74C59 84 62 90 68 94H32C38 90 41 84 42 74C30 88 8 84 8 66C8 42 42 30 50 6Z', 'M50 94C20 66 6 50 6 32C6 8 38 4 50 28C62 4 94 8 94 32C94 50 80 66 50 94Z', 'M50 72C52 84 58 90 66 94H34C42 90 48 84 50 72M50 8A20 20 0 0 1 66 40A20 20 0 1 1 54 66H46A20 20 0 1 1 34 40A20 20 0 0 1 50 8Z', 'M50 4L86 50L50 96L14 50Z'].map(function (d) { return new Path2D(d); });
+  function suit(c, k, x, y, z, col) { c.save(); c.translate(x - z / 2, y - z / 2); c.scale(z / 100, z / 100); c.fillStyle = col; c.fill(SU[k]); c.restore(); }
+  function face(c, q, x, y, w, h, dim, glow) { AK.rr(c, x - w / 2 + 1, y - h / 2 + 2, w, h, w * 0.1, 'rgba(0,0,0,.28)'); if (glow) AK.rr(c, x - w / 2 - 4, y - h / 2 - 4, w + 8, h + 8, w * 0.14, glow); AK.rr(c, x - w / 2, y - h / 2, w, h, w * 0.1, '#c9c2b0'); AK.rr(c, x - w / 2 + 0.7, y - h / 2 + 0.7, w - 1.4, h - 1.4, w * 0.095, dim ? '#d9d4c6' : '#fffdf8'); var red = q.s & 1, col = red ? '#cf2a33' : '#1d2026'; if (dim) c.globalAlpha = 0.6; AK.text(c, R[q.r], x - w * 0.27, y - h * 0.34, w * 0.36, col, 800); suit(c, q.s, x + w * 0.27, y - h * 0.34, w * 0.27, col); if (!dim) suit(c, q.s, x, y + h * 0.13, w * 0.55, col); c.globalAlpha = 1; }
+  function draw(c) {
+    var G = geo(), w = G.w, h = G.h, P = pos(); bg(c, A.W, A.H); var H = s.hint && A.t - s.hint.t < 1.6 ? s.hint.l : []; function glow(i) { return s.sel === i ? '#ffe27a' : H.indexOf(i) >= 0 ? '#7fd0ff' : A.cur === i ? '#5cb3ff' : ''; }
+    s.p.forEach(function (q, i) { if (q && i !== s.sel) face(c, q, P[i][0], P[i][1], w, h, !open(i), glow(i)); });
+    c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 2; [28, 29].forEach(function (i) { if (glow(i) && i === 28) AK.rr(c, P[i][0] - w / 2 - 4, P[i][1] - h / 2 - 4, w + 8, h + 8, w * 0.14, glow(i)); c.beginPath(); c.roundRect(P[i][0] - w / 2, P[i][1] - h / 2, w, h, w * 0.1); c.stroke(); });
+    if (s.st.length) { for (var k = Math.min(3, s.st.length); k--;) { var x = P[28][0] - k * 2, y = P[28][1] - k * 2; AK.rr(c, x - w / 2, y - h / 2, w, h, w * 0.1, '#fbf8f0'); AK.rr(c, x - w / 2 + 3, y - h / 2 + 3, w - 6, h - 6, w * 0.07, '#8f2430'); } c.strokeStyle = '#e9c37a'; c.lineWidth = 1.5; c.beginPath(); c.roundRect(P[28][0] - w / 2 + 7, P[28][1] - h / 2 + 7, w - 14, h - 14, 4); c.stroke(); AK.text(c, s.st.length, P[28][0], P[28][1], w * 0.34, '#f6dfae', 700); } else if (s.pass && s.w.length) AK.text(c, '↻', P[28][0], P[28][1], w * 0.6, 'rgba(255,255,255,.8)');
+    var top = s.w[s.w.length - 1], un = s.w[s.w.length - 2]; if (s.sel === 29 && un && A.hold && A.hold.on) face(c, un, P[29][0], P[29][1], w, h); if (top && s.sel !== 29) face(c, top, P[29][0], P[29][1], w, h, false, glow(29));
+    s.fly.forEach(function (f) { if (f.t >= 1) return; c.globalAlpha = 1 - f.t; c.save(); c.translate(f.x, f.y - f.t * 70); c.rotate(f.t * 0.5); c.scale(1 + f.t * 0.2, 1 + f.t * 0.2); AK.rr(c, -w / 2, -h / 2, w, h, w * 0.1, 'rgba(255,253,248,' + (1 - f.t) + ')'); suit(c, f.c.s, 0, h * 0.1, w * 0.55, f.c.s & 1 ? '#cf2a33' : '#1d2026'); c.restore(); c.globalAlpha = 1; });
+    if (s.sel >= 0 && card(s.sel)) { var q = P[s.sel], hx = A.hold && A.hold.on; face(c, card(s.sel), hx ? A.hold.x : q[0], hx ? A.hold.y - 16 : q[1] - 5, w, h, false, '#ffe27a'); }
+  }
+  A.points({ list: function () { return pos().map(function (p, i) { return i > 27 || open(i) ? p : [p[0], -999]; }); }, drag: true, tap: tap, r: 1, dist: function (p, z) { var G = geo(); return Math.max(Math.abs(p.x - z[0]) / (G.w * 0.54), Math.abs(p.y - z[1]) / (G.h * 0.54)); } });
+  A.key({ KeyU: undo, KeyH: hint });
+  A.boot();
+})();
+</script>
+</body>
+</html>

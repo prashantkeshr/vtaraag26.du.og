@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en" data-voltara-game data-vt-scene data-vt-theme="walnut">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Code Breaker — VOLTARA</title>
+<link rel="canonical" href="https://voltara.dhurta.com/games/code-breaker/" />
+<script src="../_shared/themes.js"></script>
+<link rel="stylesheet" href="../_shared/vt.css" />
+<link rel="stylesheet" href="../_shared/table.css" />
+<style>
+
+</style>
+</head>
+<body>
+<div class="vt-app">
+  <div class="vt-hud" id="hud">
+
+  </div>
+  <div class="vt-stage" id="stage">
+    <canvas class="vt-canvas" id="c" role="img" aria-label="Code Breaker game area"></canvas>
+    <div class="vt-overlay" id="ov" hidden></div>
+  </div>
+</div>
+<script src="../_shared/vt.js"></script>
+<script src="../_shared/table.js"></script>
+<script src="../_shared/arcade.js"></script>
+<script>
+(function () {
+  var s, C = ['#e5383b', '#2476e0', '#f2b10c', '#1fa055', '#8e4fd0', '#ff8a2b', '#23c4cc', '#f7f3ea'], NM = 'ABCDEFGH', bg = AK.sky(['#3b2415', '#2a180d']), M = { easy: [4, 6, 10, false], classic: [4, 6, 10, true], hard: [5, 8, 12, true] };
+  var A = AK({ w: 390, h: 600, title: 'Code Breaker', sub: 'Crack the hidden row of colours. After each guess a red peg means right colour, right place. A white peg means right colour, wrong place.', hint: 'Tap colours or drag them. Keys 1 to 8, Backspace, Enter',
+    options: [{ label: 'Easy: no repeats', arg: 'easy' }, { label: 'Classic', arg: 'classic' }, { label: 'Hard: 5 pegs, 8 colours', arg: 'hard' }], best: function (m) { return m; }, lower: true, hud: [['Guess', function () { return Math.min(s.rows.length + 1, s.max) + '/' + s.max; }], ['Fewest', function () { return VT.getBest(s.m) || '–'; }]],
+    reset: function (m) { var q = M[m]; s = { m: m, n: q[0], c: q[1], max: q[2], rep: q[3], rows: [], cur: [], code: [] }; while (s.code.length < s.n) { var k = VT.randInt(0, s.c - 1); if (s.rep || s.code.indexOf(k) < 0) s.code.push(k); } if (VT.preview) { s.code = [1, 3, 0, 4]; [[0, 0, 1, 1], [2, 1, 0, 3], [1, 0, 4, 3], [1, 4, 0, 2]].forEach(function (g) { s.rows.push({ g: g, r: mark(g, s.code) }); }); s.cur = [1, 3]; } }, update: function () {}, draw: draw });
+  function mark(g, code) { var b = 0, w = 0, a = {}, z = {}; g.forEach(function (v, i) { if (v === code[i]) b++; else { a[v] = (a[v] || 0) + 1; z[code[i]] = (z[code[i]] || 0) + 1; } }); Object.keys(a).forEach(function (k) { w += Math.min(a[k], z[k] || 0); }); return [b, w]; }
+  function filled() { for (var i = 0; i < s.n; i++) if (s.cur[i] === undefined) return false; return true; }
+  function add(k, at) { if (k >= s.c) return; if (at === undefined) { at = 0; while (s.cur[at] !== undefined) at++; } if (at < s.n) { s.cur[at] = k; VT.beep(360 + k * 50, 0.04, 'triangle', 0.06); VT.buzz(6); } }
+  function pop() { for (var i = s.n; i--;) if (s.cur[i] !== undefined) { s.cur[i] = undefined; return; } }
+  function guess() { if (!filled()) return VT.beep(170, 0.06, 'triangle', 0.05); var g = s.cur.slice(0, s.n), r = mark(g, s.code); s.rows.push({ g: g, r: r, t: A.t }); s.cur = []; VT.beep(300 + r[0] * 110, 0.12, 'triangle', 0.08); if (r[0] === s.n) { var b = VT.submit(s.rows.length, { key: s.m, lowerIsBetter: true }); s.show = true; A.burst(A.W / 2, A.H * 0.3, C, 50, 380); VT.beep(784, 0.3, 'triangle', 0.08); A.end('Code cracked', [['Fewest', b.best, true]], s.rows.length === 1 ? 'First guess!' : s.rows.length + ' guesses'); } else if (s.rows.length === s.max) { s.show = true; A.end('Out of guesses', [['Code', s.code.map(function (k) { return NM[k]; }).join(' ')]], 'Not this time'); } }
+  function geo() { var w = Math.min(A.W - 16, 470), h = A.H - 16, u = Math.min((w - 20) / (s.n + 2.6), (h - 150) / (s.max + 1.3)), bw = u * (s.n + 2.6) + 20; return { u: u, w: bw, x: (A.W - bw) / 2, y: 8 }; }
+  function hole(i, r) { var G = geo(); return [G.x + 10 + G.u * (i + 1.1), G.y + G.u * (1.95 + r)]; }
+  function pal() { var G = geo(), y = G.y + G.u * (s.max + 1.75) + 26, w = Math.min(A.W - 20, 420) / s.c; return Array.from({ length: s.c }, function (_, i) { return [A.W / 2 + (i - (s.c - 1) / 2) * w, y, Math.min(20, w * 0.42)]; }); }
+  function btns() { var y = Math.min(A.H - 26, pal()[0][1] + 52); return [[A.W / 2 - 72, y, 'Erase', pop], [A.W / 2 + 72, y, 'Check', guess]]; }
+  function peg(c, x, y, r, k) { AK.disc(c, x + 1, y + 2.5, r, 'rgba(0,0,0,.35)'); AK.disc(c, x, y, r, C[k]); AK.disc(c, x - r * 0.3, y - r * 0.34, r * 0.28, 'rgba(255,255,255,.55)'); AK.text(c, NM[k], x, y + 1, r * 0.95, k === 7 || k === 2 ? 'rgba(40,25,10,.65)' : 'rgba(255,255,255,.85)', 700); }
+  function draw(c) {
+    var G = geo(), u = G.u, r = u * 0.34, i; bg(c, A.W, A.H); AK.wood(c, G.x, G.y, G.w, u * (s.max + 1.62), 14, '#9c6235', 'rgba(60,30,10,.22)');
+    AK.rr(c, G.x + 8, G.y + 7, G.w - 16, u * 1.05, 10, '#3a2010'); for (i = 0; i < s.n; i++) { var q = hole(i, 0), y = G.y + 7 + u * 0.52; if (s.show) peg(c, q[0], y, r, s.code[i]); else { AK.disc(c, q[0], y, r, '#5d3a20'); AK.text(c, '?', q[0], y + 1, r * 1.1, '#d9b184', 700); } }
+    for (var k = 0; k < s.max; k++) { var now = k === s.rows.length && !A.over, R = s.rows[k]; if (now) AK.rr(c, G.x + 6, hole(0, k)[1] - u * 0.47, G.w - 12, u * 0.94, 9, 'rgba(255,232,180,.3)'); AK.text(c, k + 1, G.x + u * 0.42, hole(0, k)[1] + 1, u * 0.3, 'rgba(255,240,215,.7)'); for (i = 0; i < s.n; i++) { q = hole(i, k); var v = R ? R.g[i] : now ? s.cur[i] : undefined; if (v === undefined) { AK.disc(c, q[0], q[1], r * 0.72, 'rgba(45,22,8,.6)'); AK.disc(c, q[0], q[1] + 1.5, r * 0.6, 'rgba(25,10,2,.6)'); } else peg(c, q[0], q[1], r, v); } var X = G.x + G.w - 10 - u * 0.75; for (i = 0; i < s.n; i++) { var px = X + (i % 3 - 0.8) * u * 0.29, py = hole(0, k)[1] + ((i / 3 | 0) - 0.5) * u * 0.32, on = R && i < R.r[0] ? '#e5383b' : R && i < R.r[0] + R.r[1] ? '#fffaf0' : 'rgba(45,22,8,.55)'; if (R && i < R.r[0] + R.r[1]) AK.disc(c, px, py, u * 0.14, i < R.r[0] ? '#fff' : '#3a2010'); AK.disc(c, px, py, u * 0.108, on); } }
+    pal().forEach(function (p, i) { peg(c, p[0], p[1], p[2], i); }); btns().forEach(function (b, i) { var on = i ? filled() : s.cur.some(function (v) { return v !== undefined; }); AK.rr(c, b[0] - 64, b[1] - 20, 128, 40, 20, i && on ? '#f0b45b' : '#4a2c18'); AK.text(c, b[2], b[0], b[1] + 1, 16, i && on ? '#201209' : on ? '#fff' : '#a98a6d', 700); }); if (drag && drag.on) peg(c, drag.x, drag.y - 20, r * 1.15, drag.k);
+  }
+  var drag = null; A.down(function (p, e) { var b = btns().filter(function (b) { return Math.abs(p.x - b[0]) < 66 && Math.abs(p.y - b[1]) < 24; })[0]; if (b) return b[3](); var k = pal().findIndex(function (q) { return Math.hypot(p.x - q[0], p.y - q[1]) < q[2] + 8; }); if (k >= 0) { drag = { k: k, id: e.pointerId, x: p.x, y: p.y, x0: p.x, y0: p.y }; return; } for (var i = 0; i < s.n; i++) { var q = hole(i, s.rows.length); if (Math.hypot(p.x - q[0], p.y - q[1]) < geo().u * 0.5 && s.cur[i] !== undefined) { drag = { k: s.cur[i], from: i, id: e.pointerId, x: p.x, y: p.y, x0: p.x, y0: p.y }; s.cur[i] = undefined; return; } } });
+  window.addEventListener('pointermove', function (e) { if (!drag || e.pointerId !== drag.id) return; var p = A.at(e); drag.x = p.x; drag.y = p.y; if (Math.hypot(p.x - drag.x0, p.y - drag.y0) > 8) drag.on = true; });
+  window.addEventListener('pointerup', function (e) { if (!drag || e.pointerId !== drag.id) return; var d = drag; drag = null; if (!A.live()) return; if (!d.on) { if (d.from === undefined) add(d.k); return; } var u = geo().u; for (var i = 0; i < s.n; i++) { var q = hole(i, s.rows.length); if (Math.hypot(d.x - q[0], d.y - 20 - q[1]) < u * 0.75) { if (d.from !== undefined) s.cur[d.from] = s.cur[i]; return add(d.k, i); } } });
+  window.addEventListener('pointercancel', function () { drag = null; });
+  var K = { Backspace: pop, Enter: function (e) { if (e.target.closest && e.target.closest('button')) return; guess(); } }; for (var n = 1; n < 9; n++) (function (n) { K['Digit' + n] = K['Numpad' + n] = function () { add(n - 1); }; })(n); A.key(K);
+  A.boot();
+})();
+</script>
+</body>
+</html>

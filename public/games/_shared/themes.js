@@ -34,6 +34,8 @@
   var fallback = root.getAttribute('data-vt-theme') || 'volt';
   // Games whose rules depend on fixed bright colours opt out of light themes.
   var darkOnly = root.hasAttribute('data-vt-dark-only');
+  // Illustrated games paint their own scenery; themes restyle only the frame around it.
+  var scene = root.hasAttribute('data-vt-scene');
   var hexMap = {}, rgbMap = {}, cache = {}, listeners = [];
   var current = fallback;
 
@@ -55,7 +57,7 @@
   }
 
   function map(v) {
-    if (typeof v !== 'string' || current === 'volt') return v;
+    if (typeof v !== 'string' || current === 'volt' || scene) return v;
     if (cache[v] !== undefined) return cache[v];
     var out = v, m;
     if (v[0] === '#') {

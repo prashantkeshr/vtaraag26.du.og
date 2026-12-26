@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en" data-voltara-game data-vt-scene data-vt-theme="paper">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Piano Tap — VOLTARA</title>
+<link rel="canonical" href="https://voltara.dhurta.com/games/piano-tap/" />
+<script src="../_shared/themes.js"></script>
+<link rel="stylesheet" href="../_shared/vt.css" />
+<link rel="stylesheet" href="../_shared/table.css" />
+<style>
+
+</style>
+</head>
+<body>
+<div class="vt-app">
+  <div class="vt-hud" id="hud">
+
+  </div>
+  <div class="vt-stage" id="stage">
+    <canvas class="vt-canvas" id="c" role="img" aria-label="Piano Tap game area"></canvas>
+    <div class="vt-overlay" id="ov" hidden></div>
+  </div>
+</div>
+<script src="../_shared/vt.js"></script>
+<script src="../_shared/table.js"></script>
+<script src="../_shared/arcade.js"></script>
+<script>
+(function () {
+  // Public-domain melodies as semitones from middle C.
+  var TUNES = { 'Ode to Joy': '4 4 5 7 7 5 4 2 0 0 2 4 4 2 2 4 4 5 7 7 5 4 2 0 0 2 4 2 0 0 2 2 4 0 2 4 5 4 0 2 4 5 4 2 0 2 -5 4 4 5 7 7 5 4 2 0 0 2 4 2 0 0', 'Twinkle': '0 0 7 7 9 9 7 5 5 4 4 2 2 0 7 7 5 5 4 4 2 7 7 5 5 4 4 2 0 0 7 7 9 9 7 5 5 4 4 2 2 0', 'Für Elise': '16 15 16 15 16 11 14 12 9 0 4 9 11 4 8 11 12 4 16 15 16 15 16 11 14 12 9 0 4 9 11 4 12 11 9', 'Minuet in G': '14 7 9 11 12 14 7 7 16 12 14 16 18 19 7 7 12 14 12 11 9 11 12 11 9 7 6 7 9 11 7 9' }, NAMES = Object.keys(TUNES), HUE = [212, 268, 330, 28];
+  var s, TH = 150, tune = NAMES[0];
+  var A = AK({ w: 360, h: 600, title: 'Piano Tap', eyebrow: 'Pick a tune', sub: 'Tap the dark tiles from the bottom up. Each one plays the next note. Miss one or tap a blank and the music stops.', best: function () { return tune.replace(/\W/g, ''); },
+    options: NAMES.map(function (n) { return { label: n, arg: n }; }), hud: [['Speed', function () { return (s.v / 100).toFixed(1); }]], score: function () { return s.n; },
+    reset: function (a) { tune = a; s = { n: 0, v: 300, y: 0, rows: [], notes: TUNES[a].split(' ').map(Number), go: false, bad: null }; for (var i = 0; i < 14; i++) row(); },
+    update: function (dt) {
+      if (VT.preview) { s.go = true; } if (!s.go) return; s.v = Math.min(980, 300 + s.n * 3.4); s.y += s.v * dt;
+      if (VT.preview) { var r = s.rows.filter(function (q) { return !q.hit; })[0]; if (ry(r) > A.H * 0.62) play(r); }
+      while (ry(s.rows[0]) > A.H + 20) { if (!s.rows[0].hit) { s.bad = { r: s.rows[0], c: s.rows[0].c }; s.y -= TH + 20; return stop('Too slow'); } s.rows.shift(); row(); }
+    }, draw: draw });
+  function row() { var l = s.rows[s.rows.length - 1], c; do c = VT.randInt(0, 3); while (l && l.c === c && Math.random() < 0.75); s.rows.push({ i: l ? l.i + 1 : 0, c: c }); }
+  function ry(r) { return A.H - (r.i + 2) * TH + s.y; }
+  function play(r) { r.hit = true; r.t = A.t; s.n++; s.go = true; var f = 261.63 * Math.pow(2, s.notes[r.i % s.notes.length] / 12); VT.beep(f, 0.55, 'triangle', 0.11); VT.beep(f * 2, 0.3, 'sine', 0.03); if (s.n % 25 === 0) A.pop(A.W / 2, A.H * 0.3, s.n + ' notes', '#ffd84a', 34); }
+  function stop(t) { VT.beep(110, 0.5, 'sawtooth', 0.08); A.shake(6); A.end(t, [['Speed', (s.v / 100).toFixed(1)]]); }
+  function press(col, y) {
+    var r = s.rows.filter(function (q) { return !q.hit; })[0]; if (y === undefined) { if (ry(r) < -TH) return; if (col === r.c) return play(r); s.bad = { r: r, c: col }; return stop('Wrong key'); }
+    if (col === r.c && y > ry(r) - 30 && y < ry(r) + TH + 40) return play(r); if (y < ry(r) - 6) return; // tiles higher up wait their turn
+    if (y > ry(r) + TH) return; s.bad = { r: r, c: col }; stop('Wrong tile');
+  }
+  function fw() { return Math.min(A.W, 440); } function fx() { return (A.W - fw()) / 2; }
+  function draw(c) {
+    var w = fw() / 4, x0 = fx(); c.fillStyle = '#1d2333'; c.fillRect(-20, -20, A.W + 40, A.H + 40); var g = c.createLinearGradient(0, 0, 0, A.H); g.addColorStop(0, '#fdfcff'); g.addColorStop(1, '#dfe6f7'); c.fillStyle = g; c.fillRect(x0, 0, w * 4, A.H);
+    c.strokeStyle = 'rgba(70,85,130,.22)'; c.lineWidth = 1.5; c.beginPath(); for (var i = 0; i < 5; i++) { c.moveTo(x0 + i * w, 0); c.lineTo(x0 + i * w, A.H); } s.rows.forEach(function (r) { c.moveTo(x0, ry(r)); c.lineTo(x0 + w * 4, ry(r)); }); c.stroke();
+    s.rows.forEach(function (r) { var y = ry(r), x = x0 + r.c * w; if (r.hit) { var k = Math.min(1, (A.t - r.t) * 5); AK.rr(c, x + 3 + k * 5, y + 3 + k * 5, w - 6 - k * 10, TH - 6 - k * 10, 12, 'hsla(' + HUE[r.c] + ',80%,62%,' + (0.85 - k * 0.55) + ')'); return; } var q = c.createLinearGradient(0, y, 0, y + TH); q.addColorStop(0, '#343c58'); q.addColorStop(1, '#141826'); AK.rr(c, x + 3, y + 3, w - 6, TH - 6, 12, q); AK.rr(c, x + 14, y + TH - 24, w - 28, 6, 3, 'hsl(' + HUE[r.c] + ',85%,65%)'); if (!s.go && !s.n && r.i === 0) { c.fillStyle = '#fff'; c.font = '700 18px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('Tap', x + w / 2, y + TH / 2); } });
+    if (s.bad) AK.rr(c, x0 + s.bad.c * w + 3, ry(s.bad.r) + 3, w - 6, TH - 6, 12, 'rgba(229,56,59,' + (0.55 + Math.sin(A.t * 22) * 0.35) + ')');
+  }
+  A.down(function (p) { var c = Math.floor((p.x - fx()) / (fw() / 4)); if (c >= 0 && c < 4) press(c, p.y); });
+  var K = {}; [['KeyD', 'ArrowLeft', 'Digit1'], ['KeyF', 'ArrowDown', 'Digit2'], ['KeyJ', 'ArrowUp', 'Digit3'], ['KeyK', 'ArrowRight', 'Digit4']].forEach(function (q, i) { q.forEach(function (k) { K[k] = function () { press(i); }; }); }); A.key(K);
+  A.boot();
+})();
+</script>
+</body>
+</html>

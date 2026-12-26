@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en" data-voltara-game data-vt-scene data-vt-theme="ember">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Bagh-Chal — VOLTARA</title>
+<link rel="canonical" href="https://voltara.dhurta.com/games/bagh-chal/" />
+<script src="../_shared/themes.js"></script>
+<link rel="stylesheet" href="../_shared/vt.css" />
+<link rel="stylesheet" href="../_shared/table.css" />
+<style>
+
+</style>
+</head>
+<body>
+<div class="vt-app">
+  <div class="vt-hud" id="hud">
+
+  </div>
+  <div class="vt-stage" id="stage">
+    <canvas class="vt-canvas" id="c" role="img" aria-label="Bagh-Chal game area"></canvas>
+    <div class="vt-overlay" id="ov" hidden></div>
+  </div>
+</div>
+<script src="../_shared/vt.js"></script>
+<script src="../_shared/table.js"></script>
+<script src="../_shared/arcade.js"></script>
+<script>
+(function () {
+  // Board rules and search. 0 empty, 1 tiger, 2 goat.
+  var ADJ = [], JMP = []; for (var i = 0; i < 25; i++) { var x = i % 5, y = i / 5 | 0; ADJ[i] = []; JMP[i] = []; for (var a = -1; a < 2; a++) for (var b = -1; b < 2; b++) { if ((!a && !b) || (a && b && (x + y) % 2)) continue; var X = x + a, Y = y + b; if (X < 0 || Y < 0 || X > 4 || Y > 4) continue; ADJ[i].push(Y * 5 + X); X += a; Y += b; if (X >= 0 && Y >= 0 && X < 5 && Y < 5) JMP[i].push([Y * 5 + X, (y + b) * 5 + x + a]); } }
+  function setup() { var b = Array(25).fill(0); [0, 4, 20, 24].forEach(function (i) { b[i] = 1; }); return { b: b, turn: 2, hand: 20, lost: 0 }; }
+  /** Moves are [from (−1 = place), to, captured (−1 = none)]. */
+  function legal(g) { var o = [], i; if (g.turn === 2 && g.hand) { for (i = 0; i < 25; i++) if (!g.b[i]) o.push([-1, i, -1]); return o; } for (i = 0; i < 25; i++) if (g.b[i] === g.turn) { if (g.turn === 1) JMP[i].forEach(function (j) { if (g.b[j[1]] === 2 && !g.b[j[0]]) o.push([i, j[0], j[1]]); }); ADJ[i].forEach(function (t) { if (!g.b[t]) o.push([i, t, -1]); }); } return o; }
+  function play(g, m) { var b = g.b.slice(); if (m[0] >= 0) b[m[0]] = 0; b[m[1]] = g.turn; if (m[2] >= 0) b[m[2]] = 0; return { b: b, turn: 3 - g.turn, hand: g.hand - (m[0] < 0 ? 1 : 0), lost: g.lost + (m[2] >= 0 ? 1 : 0) }; }
+  function stuck(b) { var n = 0; for (var i = 0; i < 25; i++) if (b[i] === 1 && !ADJ[i].some(function (t) { return !b[t]; }) && !JMP[i].some(function (j) { return b[j[1]] === 2 && !b[j[0]]; })) n++; return n; }
+  function winner(g) { return g.lost >= 5 ? 1 : stuck(g.b) === 4 ? 2 : g.turn === 2 && !legal(g).length ? 1 : 0; }
+  function value(g) { var w = winner(g); if (w) return w === 1 ? 9000 : -9000; var t = 0; for (var i = 0; i < 25; i++) if (g.b[i] === 1) { ADJ[i].forEach(function (q) { if (!g.b[q]) t += 3; }); var c = JMP[i].filter(function (j) { return g.b[j[1]] === 2 && !g.b[j[0]]; }).length; t += c * (g.turn === 1 ? 60 : 16); } else if (g.b[i] === 2) { var x = i % 5, y = i / 5 | 0; if (x === 0 || y === 0 || x === 4 || y === 4) t -= 5; } return t + g.lost * 260 - stuck(g.b) * 45; }
+  function choose(g, ms, depth, noise, seen) {
+    var end = Date.now() + ms, best = null; function ab(p, d, lo, hi) { if (Date.now() > end) throw 0; if (d === 0 || winner(p)) { var v = value(p); return v + (Math.abs(v) > 8000 ? d * Math.sign(v) : 0); } var m = legal(p); m.sort(function (a, b) { return b[2] - a[2]; }); var i, q; if (p.turn === 1) { for (i = 0; i < m.length; i++) { q = ab(play(p, m[i]), d - 1, lo, hi); if (q > lo) lo = q; if (lo >= hi) return lo; } return lo; } for (i = 0; i < m.length; i++) { q = ab(play(p, m[i]), d - 1, lo, hi); if (q < hi) hi = q; if (lo >= hi) return hi; } return hi; }
+    var root = VT.shuffle(legal(g)); try { for (var d = 1; d <= depth; d++) { var sc = root.map(function (m) { var n = play(g, m), r = seen && seen[n.b.join('')] ? (g.turn === 1 ? -70 : 70) * seen[n.b.join('')] : 0; return [ab(n, d - 1, -1e5, 1e5) + r + (noise ? VT.rand(-noise, noise) : 0), m]; }); sc.sort(function (a, b) { return g.turn === 1 ? b[0] - a[0] : a[0] - b[0]; }); best = sc[0][1]; root = sc.map(function (q) { return q[1]; }); } } catch (e) { if (e !== 0) throw e; } return best || root[0];
+  }
+  var s, bg = AK.sky(['#5b1d16', '#3a100d']);
+  var A = AK({ w: 390, h: 520, title: 'Bagh-Chal', eyebrow: 'Tigers and goats, from Nepal', sub: 'Four tigers hunt twenty goats. Goats win by trapping every tiger. Tigers win by jumping over five goats.', hint: 'Tap or drag along the lines',
+    options: [{ label: 'Play goats', arg: 'goat1' }, { label: 'Play tigers', arg: 'tiger1' }, { label: 'Goats, hard', arg: 'goat2' }, { label: 'Tigers, hard', arg: 'tiger2' }, { label: '2 players', arg: 'two' }],
+    hud: [['Turn', function () { return s.g.turn === 1 ? 'Tigers' : 'Goats'; }], ['Captured', function () { return s.g.lost + '/5'; }], ['Wins', function () { return VT.getBest('wins') || 0; }]], tools: [['Undo', undo]],
+    reset: function (m) { s = { g: setup(), m: m, sel: -1, hist: [], seen: {}, wait: 0, an: null, ai: m === 'two' ? 0 : m.indexOf('goat') === 0 ? 1 : 2, hard: /2$/.test(m) }; if (VT.preview) { s.ai = 0; for (var i = 0; i < 26; i++) { var mv = choose(s.g, 25, 2, 30); if (winner(play(s.g, mv))) break; s.g = play(s.g, mv); } } if (s.g.turn === s.ai) s.wait = 0.6; },
+    update: function (dt) { if (s.an && (s.an.t += dt * 5) >= 1) s.an = null; if (s.wait && (s.wait -= dt) <= 0) { s.wait = 0; if (s.g.turn === s.ai) go(choose(s.g, s.hard ? 420 : 160, s.hard ? 7 : 2, s.hard ? 0 : 34, s.seen)); } }, draw: draw });
+  function go(m) {
+    s.hist.push({ g: s.g, seen: Object.assign({}, s.seen) }); var who = s.g.turn; s.g = play(s.g, m); s.last = m; s.an = { m: m, t: 0 }; s.sel = -1; var P = pts(); if (m[2] >= 0) { A.burst(P[m[2]][0], P[m[2]][1], ['#fff', '#ffb547'], 16, 190); VT.beep(150, 0.18, 'sawtooth', 0.07); VT.buzz(20); A.shake(4); } else VT.beep(who === 1 ? 240 : 400, 0.06, 'triangle', 0.07);
+    var k = s.g.b.join(''); s.seen[k] = (s.seen[k] || 0) + 1; var w = winner(s.g), me = s.ai && w && w !== s.ai; if (!w && !s.g.hand && s.seen[k] >= 3) return A.end('Same position three times', [['Captured', s.g.lost]], 'Draw');
+    if (w) { if (me) TTwin(); return A.end(w === 1 ? (s.g.lost >= 5 ? 'Five goats taken' : 'The goats cannot move') : 'Every tiger is trapped', [['Captured', s.g.lost]], s.ai ? (me ? 'You win' : 'Computer wins') : w === 1 ? 'Tigers win' : 'Goats win'); } if (s.g.turn === s.ai) s.wait = 0.55;
+  }
+  function TTwin() { VT.submit((VT.getBest('wins') || 0) + 1, { key: 'wins' }); VT.beep(784, 0.3, 'triangle', 0.08); }
+  function undo() { if (!s.hist.length || s.g.turn === s.ai) return; var h = s.hist.pop(); while (s.ai && h.g.turn === s.ai && s.hist.length) h = s.hist.pop(); s.g = h.g; s.seen = h.seen; s.sel = -1; s.an = s.last = null; if (s.g.turn === s.ai) s.wait = 0.5; }
+  function tap(i, drop) { if (s.g.turn === s.ai) return; var L = legal(s.g); if (s.g.turn === 2 && s.g.hand) { var p = L.filter(function (m) { return m[1] === i; })[0]; if (p && !drop) go(p); else if (!drop) VT.beep(160, 0.05, 'triangle', 0.05); return; } var m = L.filter(function (m) { return m[0] === s.sel && m[1] === i; })[0]; if (m) return go(m); s.sel = !drop && s.g.b[i] === s.g.turn && i !== s.sel ? i : -1; if (s.sel >= 0) VT.beep(480, 0.03, 'sine', 0.05); }
+  function geo() { var u = Math.min((A.W - 76) / 4, (A.H - 150) / 4); return { u: u, x: A.W / 2 - 2 * u, y: (A.H - 74) / 2 - 2 * u + 6 }; }
+  function pts() { var G = geo(), o = []; for (var i = 0; i < 25; i++) o.push([G.x + i % 5 * G.u, G.y + (i / 5 | 0) * G.u]); return o; }
+  function tiger(c, x, y, r) { AK.disc(c, x + 1, y + 3, r, 'rgba(50,15,5,.4)'); AK.disc(c, x - r * 0.62, y - r * 0.66, r * 0.34, '#c75f12'); AK.disc(c, x + r * 0.62, y - r * 0.66, r * 0.34, '#c75f12'); AK.disc(c, x, y, r, '#f08a24'); c.fillStyle = '#fff1dc'; c.beginPath(); c.ellipse(x, y + r * 0.42, r * 0.52, r * 0.4, 0, 0, 7); c.fill(); c.strokeStyle = '#3a1a0a'; c.lineWidth = r * 0.12; c.beginPath(); [[-0.3, -0.92, -0.22, -0.55], [0, -0.96, 0, -0.5], [0.3, -0.92, 0.22, -0.55], [-0.95, 0.02, -0.62, 0.08], [0.95, 0.02, 0.62, 0.08], [-0.86, 0.38, -0.58, 0.32], [0.86, 0.38, 0.58, 0.32]].forEach(function (q) { c.moveTo(x + q[0] * r, y + q[1] * r); c.lineTo(x + q[2] * r, y + q[3] * r); }); c.stroke(); AK.disc(c, x - r * 0.34, y - r * 0.12, r * 0.14, '#241006'); AK.disc(c, x + r * 0.34, y - r * 0.12, r * 0.14, '#241006'); AK.poly(c, [[x - r * 0.16, y + r * 0.2], [x + r * 0.16, y + r * 0.2], [x, y + r * 0.38]], '#c2453c'); }
+  function goat(c, x, y, r) { AK.disc(c, x + 1, y + 3, r * 0.86, 'rgba(50,15,5,.4)'); c.strokeStyle = '#8c7a5e'; c.lineWidth = r * 0.2; c.beginPath(); c.moveTo(x - r * 0.3, y - r * 0.6); c.quadraticCurveTo(x - r * 0.5, y - r * 1.2, x - r * 0.95, y - r * 1.02); c.moveTo(x + r * 0.3, y - r * 0.6); c.quadraticCurveTo(x + r * 0.5, y - r * 1.2, x + r * 0.95, y - r * 1.02); c.stroke(); AK.disc(c, x, y, r * 0.86, '#d8d2c4'); AK.disc(c, x - 1, y - 1, r * 0.78, '#fbf8f0'); c.fillStyle = '#e9ddc8'; c.beginPath(); c.ellipse(x, y + r * 0.32, r * 0.34, r * 0.4, 0, 0, 7); c.fill(); AK.disc(c, x - r * 0.32, y - r * 0.12, r * 0.11, '#2a2018'); AK.disc(c, x + r * 0.32, y - r * 0.12, r * 0.11, '#2a2018'); AK.rr(c, x - r * 0.14, y + r * 0.28, r * 0.28, r * 0.12, r * 0.06, '#b58474'); }
+  function draw(c) {
+    var G = geo(), u = G.u, P = pts(), r = u * 0.31, L = s.g.turn === s.ai ? [] : legal(s.g), my = !A.over && s.g.turn !== s.ai; bg(c, A.W, A.H); AK.wood(c, G.x - 34, G.y - 34, u * 4 + 68, u * 4 + 68, 18, '#c98a4b', 'rgba(90,45,15,.2)'); c.strokeStyle = '#7a3f18'; c.lineWidth = 3; c.strokeRect(G.x - 27, G.y - 27, u * 4 + 54, u * 4 + 54);
+    c.strokeStyle = '#5a2a10'; c.lineWidth = 3; c.beginPath(); for (var i = 0; i < 25; i++) ADJ[i].forEach(function (t) { if (t > i) { c.moveTo(P[i][0], P[i][1]); c.lineTo(P[t][0], P[t][1]); } }); c.stroke(); P.forEach(function (p) { AK.disc(c, p[0], p[1], 5, '#5a2a10'); }); if (s.last && s.last[0] >= 0) AK.disc(c, P[s.last[0]][0], P[s.last[0]][1], r * 0.5, 'rgba(255,230,150,.5)');
+    if (s.sel >= 0) L.forEach(function (m) { if (m[0] === s.sel) AK.disc(c, P[m[1]][0], P[m[1]][1], r * 0.42, m[2] >= 0 ? '#e5383b' : '#2f8a4c'); });
+    s.g.b.forEach(function (v, i) { if (!v) return; var x = P[i][0], y = P[i][1]; if (s.an && s.an.m[1] === i) { var k = s.an.t * (2 - s.an.t), f = s.an.m[0]; if (f >= 0) { x = P[f][0] + (x - P[f][0]) * k; y = P[f][1] + (y - P[f][1]) * k - (s.an.m[2] >= 0 ? Math.sin(k * 3.14) * u * 0.3 : 0); } } if (i === s.sel) { AK.disc(c, x, y, r * 1.3, '#ffe27a'); if (A.hold && A.hold.on) { x = A.hold.x; y = A.hold.y - 12; } } if (v === 1) tiger(c, x, y, r); else goat(c, x, y, r); });
+    if (A.cur >= 0) A.ring(c, r * 1.35)(P[A.cur]); var by = G.y + u * 4 + 60; for (i = 0; i < s.g.hand; i++) goat(c, A.W / 2 + (i - (s.g.hand - 1) / 2) * 17, by, 8); if (!s.g.hand) for (i = 0; i < 5; i++) AK.disc(c, A.W / 2 + (i - 2) * 22, by, 7, i < s.g.lost ? '#fbf8f0' : 'rgba(255,255,255,.2)');
+    AK.text(c, A.over ? '' : !my ? 'Computer is thinking' : s.g.turn === 2 ? (s.g.hand ? 'Place a goat on any empty point' : 'Move a goat along a line') : L.some(function (m) { return m[2] >= 0; }) ? 'A tiger can capture' : 'Move a tiger along a line', A.W / 2, by + 28, 15, 'rgba(255,240,220,.9)');
+  }
+  A.points({ list: pts, r: function () { return geo().u * 0.5; }, drag: true, tap: tap }); A.key({ KeyU: undo });
+  A.boot();
+})();
+</script>
+</body>
+</html>

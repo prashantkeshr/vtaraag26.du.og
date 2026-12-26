@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en" data-voltara-game data-vt-scene data-vt-theme="synth">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Star Defender — VOLTARA</title>
+<link rel="canonical" href="https://voltara.dhurta.com/games/star-defender/" />
+<script src="../_shared/themes.js"></script>
+<link rel="stylesheet" href="../_shared/vt.css" />
+<link rel="stylesheet" href="../_shared/table.css" />
+<style>
+
+</style>
+</head>
+<body>
+<div class="vt-app">
+  <div class="vt-hud" id="hud">
+
+  </div>
+  <div class="vt-stage" id="stage">
+    <canvas class="vt-canvas" id="c" role="img" aria-label="Star Defender game area"></canvas>
+    <div class="vt-overlay" id="ov" hidden></div>
+  </div>
+</div>
+<script src="../_shared/vt.js"></script>
+<script src="../_shared/table.js"></script>
+<script src="../_shared/arcade.js"></script>
+<script>
+(function () {
+  var s, pid = null, off = null, stars = [], sky = AK.sky(['#0a0820', '#1b1040', '#351a55']);
+  for (var i = 0; i < 90; i++) stars.push([Math.random(), Math.random(), VT.rand(0.2, 1)]);
+  var T = [{ c: '#ff6b8b', hp: 1, r: 15, p: 10 }, { c: '#ffc247', hp: 2, r: 17, p: 20 }, { c: '#53e0c1', hp: 4, r: 21, p: 45 }];
+  var A = AK({ w: 420, h: 600, title: 'Star Defender', sub: 'Slide to fly. Your ship fires by itself. Clear each wave and catch what falls: extra guns, a shield, a repair.', hint: 'Arrow keys or drag to move',
+    hud: [['Wave', function () { return s.wave; }], ['Hull', function () { return '♥'.repeat(Math.max(0, s.hp)) || '0'; }]], score: function () { return s.score; },
+    reset: function () { s = { x: A.W / 2, y: A.H - 90, score: 0, hp: 3, wave: 0, gun: 1, cool: 0, shot: [], foe: [], fire: [], drop: [], safe: 0, shield: 0, gap: 0.4, bank: 0 }; off = null; },
+    size: function (dw, dh) { if (!s) return; s.x += dw / 2; s.y += dh; s.foe.forEach(function (f) { f.x += dw / 2; f.tx += dw / 2; }); [s.shot, s.fire, s.drop].forEach(function (l) { l.forEach(function (b) { b.x += dw / 2; }); }); },
+    update: update, draw: draw });
+  function wave() {
+    s.wave++; var w = s.wave, cols = Math.min(7, 4 + (w / 3 | 0), Math.floor((A.W - 40) / 48)), rows = Math.min(5, 2 + (w / 2 | 0)), boss = w % 5 === 0;
+    if (boss) s.foe.push({ k: 2, x: A.W / 2, y: -60, tx: A.W / 2, ty: 110, hp: 26 + w * 5, max: 26 + w * 5, r: 46, boss: true, t: 0, cool: 1.5 });
+    else for (var r = 0; r < rows; r++) for (var c = 0; c < cols; c++) { var k = r === 0 && w > 3 ? 2 : r < 2 && w > 1 ? 1 : 0; s.foe.push({ k: k, x: A.W * (c % 2 ? 1.2 : -0.2), y: -40 - r * 60, tx: A.W / 2 + (c - (cols - 1) / 2) * 48, ty: 60 + r * 44, hp: T[k].hp, max: T[k].hp, r: T[k].r, t: c * 0.12 + r * 0.2, cool: VT.rand(1.5, 6) }); }
+    A.pop(A.W / 2, A.H * 0.42, boss ? 'Big one coming' : 'Wave ' + w, '#fff', 30); VT.beep(440, 0.2, 'triangle', 0.06);
+  }
+  function update(dt) {
+    var L = (VT.keys.has('ArrowLeft') || VT.keys.has('KeyA') ? 1 : 0), R = (VT.keys.has('ArrowRight') || VT.keys.has('KeyD') ? 1 : 0), U = (VT.keys.has('ArrowUp') || VT.keys.has('KeyW') ? 1 : 0), D = (VT.keys.has('ArrowDown') || VT.keys.has('KeyS') ? 1 : 0), ox = s.x;
+    s.x += (R - L) * 330 * dt; s.y += (D - U) * 300 * dt; if (VT.preview) s.x = A.W / 2 + Math.sin(A.t * 1.6) * A.W * 0.3;
+    s.x = VT.clamp(s.x, 20, A.W - 20); s.y = VT.clamp(s.y, A.H * 0.45, A.H - 34); s.bank += (VT.clamp((s.x - ox) / dt / 400, -1, 1) - s.bank) * Math.min(1, dt * 10);
+    s.safe -= dt; s.shield -= dt; s.cool -= dt;
+    if (s.cool <= 0) { s.cool = 0.17; (s.gun === 1 ? [0] : s.gun === 2 ? [-7, 7] : [-12, 0, 12]).forEach(function (d) { s.shot.push({ x: s.x + d, y: s.y - 20, vx: s.gun === 3 ? d * 5 : 0 }); }); VT.beep(900, 0.025, 'square', 0.012); }
+    if (!s.foe.length && (s.gap -= dt) <= 0) { s.gap = 1.1; wave(); }
+    s.shot.forEach(function (b) { b.y -= 640 * dt; b.x += b.vx * dt; }); s.fire.forEach(function (b) { b.x += b.vx * dt; b.y += b.vy * dt; }); s.drop.forEach(function (d) { d.y += 115 * dt; });
+    s.foe.forEach(function (f) {
+      f.t += dt; f.cool -= dt;
+      if (f.dive) { f.y += 260 * dt; f.x += Math.sin(f.t * 4) * 150 * dt; if (f.y > A.H + 40) { f.dive = false; f.y = -40; } }
+      else { var sw = Math.sin(A.t * 0.9) * Math.min(46, A.W * 0.09) * (f.boss ? 2.4 : 1); f.x += (f.tx + sw - f.x) * Math.min(1, dt * 2.6); f.y += (f.ty + Math.sin(f.t * 2) * 5 - f.y) * Math.min(1, dt * 2.6); }
+      if (f.cool <= 0 && f.y > 0) {
+        if (f.boss) { f.cool = 1.25; for (var i = -2; i < 3; i++) bullet(f, Math.PI / 2 + i * 0.27, 200); }
+        else if (f.k === 0 && s.wave > 1 && Math.random() < 0.3) { f.dive = true; f.cool = 6; }
+        else { f.cool = VT.rand(2.4, 7) / (1 + s.wave * 0.05); bullet(f, f.k === 2 ? Math.atan2(s.y - f.y, s.x - f.x) : Math.PI / 2, 190 + s.wave * 5); }
+      }
+      s.shot.forEach(function (b) { if (b.hit || f.hp <= 0 || Math.hypot(b.x - f.x, b.y - f.y) > f.r + 4) return; b.hit = true; f.hp--; f.flash = 0.06; if (f.hp <= 0) kill(f); });
+      if (f.flash > 0) f.flash -= dt; if (f.hp > 0 && Math.hypot(f.x - s.x, f.y - s.y) < f.r + 13) { hurt(); if (!f.boss) { f.hp = 0; kill(f); } }
+    });
+    s.fire.forEach(function (b) { if (!b.hit && Math.hypot(b.x - s.x, b.y - s.y) < 15) { b.hit = true; hurt(); } });
+    s.drop.forEach(function (d) { if (Math.hypot(d.x - s.x, d.y - s.y) < 30) { d.hit = true; if (d.k === 'gun') s.gun = Math.min(3, s.gun + 1); else if (d.k === 'fix') s.hp = Math.min(5, s.hp + 1); else s.shield = 7; A.pop(d.x, d.y - 24, { gun: 'More guns', fix: 'Repaired', shield: 'Shield' }[d.k], '#9ff5e0'); VT.beep(780, 0.15, 'triangle', 0.08); } });
+    s.foe = s.foe.filter(function (f) { return f.hp > 0; }); s.shot = s.shot.filter(function (b) { return !b.hit && b.y > -20; }); s.fire = s.fire.filter(function (b) { return !b.hit && b.y < A.H + 20 && b.x > -20 && b.x < A.W + 20; }); s.drop = s.drop.filter(function (d) { return !d.hit && d.y < A.H + 30; });
+  }
+  function bullet(f, a, v) { s.fire.push({ x: f.x, y: f.y + f.r * 0.6, vx: Math.cos(a) * v, vy: Math.sin(a) * v }); }
+  function kill(f) { s.score += f.boss ? 500 : T[f.k].p; A.burst(f.x, f.y, [T[f.k].c, '#fff'], f.boss ? 50 : 12, f.boss ? 380 : 190, 0); VT.beep(f.boss ? 90 : 200, f.boss ? 0.5 : 0.09, 'sawtooth', 0.05); if (f.boss) A.shake(12); if (f.boss || Math.random() < 0.055) s.drop.push({ x: f.x, y: f.y, k: s.gun < 3 && Math.random() < 0.5 ? 'gun' : Math.random() < 0.4 ? 'fix' : 'shield' }); }
+  function hurt() { if (s.safe > 0 || VT.preview || A.over) return; if (s.shield > 0) { s.shield = 0; s.safe = 0.8; return VT.beep(300, 0.1, 'square', 0.06); } s.hp--; s.gun = Math.max(1, s.gun - 1); s.safe = 1.6; A.burst(s.x, s.y, ['#ff5c5c', '#ffb547'], 18, 240); A.shake(9); VT.buzz(25); VT.beep(130, 0.25, 'sawtooth', 0.08); if (s.hp <= 0) { A.burst(s.x, s.y, ['#fff', '#ff5c5c', '#ffb547'], 40, 340); A.end('Ship lost', [['Wave', s.wave]]); } }
+  function foe(c, f) {
+    var col = f.flash > 0 ? '#ffffff' : T[f.k].c, r = f.r; c.save(); c.translate(f.x, f.y); if (f.dive) c.rotate(Math.sin(f.t * 4) * 0.3);
+    if (f.k === 0) { AK.poly(c, [[0, r], [-r, -r * 0.2], [-r * 0.5, -r * 0.8], [0, -r * 0.3], [r * 0.5, -r * 0.8], [r, -r * 0.2]], col); AK.disc(c, 0, 0, r * 0.32, '#2a1140'); }
+    else if (f.k === 1) { AK.poly(c, [[0, r], [-r * 0.9, r * 0.1], [-r * 0.9, -r * 0.8], [r * 0.9, -r * 0.8], [r * 0.9, r * 0.1]], col); AK.rr(c, -r * 0.55, -r * 0.4, r * 1.1, r * 0.4, 4, '#2a1140'); }
+    else { AK.disc(c, 0, 0, r, col); AK.disc(c, 0, 0, r * 0.68, '#1c3b52'); AK.disc(c, 0, 0, r * 0.38, '#ff6b8b'); c.strokeStyle = col; c.lineWidth = r * 0.24; c.beginPath(); for (var i = 0; i < 6; i++) { var a = i * 1.047 + f.t * 0.7; c.moveTo(Math.cos(a) * r, Math.sin(a) * r); c.lineTo(Math.cos(a) * r * 1.25, Math.sin(a) * r * 1.25); } c.stroke(); }
+    if (f.boss) { c.fillStyle = 'rgba(0,0,0,.5)'; c.fillRect(-50, -r - 24, 100, 6); c.fillStyle = '#ff6b8b'; c.fillRect(-50, -r - 24, 100 * f.hp / f.max, 6); } c.restore();
+  }
+  function glow(c, x, y, r, rgb, a) { var g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, 'rgba(' + rgb + ',' + a + ')'); g.addColorStop(1, 'rgba(' + rgb + ',0)'); c.fillStyle = g; c.fillRect(-20, -20, A.W + 40, A.H + 40); }
+  function draw(c) {
+    sky(c, A.W, A.H); glow(c, A.W * 0.15, A.H * 0.3, A.W * 0.7, '255,79,184', 0.22); glow(c, A.W * 0.9, A.H * 0.62, A.W * 0.6, '52,190,255', 0.16);
+    stars.forEach(function (q) { c.fillStyle = 'rgba(255,255,255,' + q[2] * 0.8 + ')'; c.fillRect(q[0] * A.W, (q[1] * A.H + A.t * 130 * q[2]) % A.H, 2 * q[2], 2 + 5 * q[2]); });
+    s.drop.forEach(function (d) { var k = { gun: '#ffc247', fix: '#ff6b8b', shield: '#53b9ff' }[d.k]; AK.disc(c, d.x, d.y, 16, 'rgba(255,255,255,.16)'); AK.disc(c, d.x, d.y, 12, k); c.fillStyle = '#1b1040'; c.font = '700 14px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText({ gun: '⇈', fix: '+', shield: '◯' }[d.k], d.x, d.y + 1); });
+    c.fillStyle = '#a8f7ff'; s.shot.forEach(function (b) { c.fillRect(b.x - 1.7, b.y - 8, 3.4, 15); });
+    s.fire.forEach(function (b) { AK.disc(c, b.x, b.y, 6.5, 'rgba(255,107,139,.4)'); AK.disc(c, b.x, b.y, 3.6, '#ffe0e8'); });
+    s.foe.forEach(function (f) { foe(c, f); });
+    if (A.over || (s.safe > 0 && Math.sin(A.t * 40) > 0.3)) return;
+    c.save(); c.translate(s.x, s.y); c.scale(1 - Math.abs(s.bank) * 0.25, 1); AK.poly(c, [[-7, 16], [0, 30 + Math.sin(A.t * 50) * 7], [7, 16]], '#ffb547'); AK.poly(c, [[-3.5, 16], [0, 23], [3.5, 16]], '#fff');
+    AK.poly(c, [[0, -4], [-22, 14], [-21, 19], [0, 13], [21, 19], [22, 14]], '#7a5cff'); AK.poly(c, [[0, -25], [-9, 2], [-8, 17], [8, 17], [9, 2]], '#eef0ff'); AK.poly(c, [[0, -25], [0, 17], [8, 17], [9, 2]], '#c3c6f0'); c.fillStyle = '#34c9ff'; c.beginPath(); c.ellipse(0, -5, 4, 8, 0, 0, 7); c.fill(); c.restore();
+    if (s.shield > 0) { c.strokeStyle = 'rgba(83,185,255,' + (s.shield < 1.5 ? 0.35 : 0.85) + ')'; c.lineWidth = 3; c.beginPath(); c.arc(s.x, s.y, 31, 0, 7); c.stroke(); }
+  }
+  A.down(function (p, e) { pid = e.pointerId; off = { x: s.x - p.x, y: s.y - p.y }; });
+  window.addEventListener('pointermove', function (e) { if (e.pointerId !== pid || !A.live() || !off) return; var p = A.at(e); s.x = VT.clamp(p.x + off.x, 20, A.W - 20); s.y = VT.clamp(p.y + off.y, A.H * 0.45, A.H - 34); off = { x: s.x - p.x, y: s.y - p.y }; });
+  ['pointerup', 'pointercancel'].forEach(function (t) { window.addEventListener(t, function (e) { if (e.pointerId === pid) pid = null; }); });
+  A.boot();
+})();
+</script>
+</body>
+</html>

@@ -18,7 +18,7 @@ export const classicGames: Game[] = [
     description: 'A full game of chess in your browser, with castling, en passant, promotion and every draw rule. Pick an easy, medium or hard computer opponent, or pass the device to a friend. Legal moves are highlighted and undo is always available.',
     category: 'board', subcategory: 'Chess', tags: ['chess', '2 player', 'strategy', 'classic', 'computer', 'brain'],
     difficulty: 'hard', controls: TWO_PLAYER_CONTROLS, keyBindings: [{ keys: 'Arrows / Enter', action: 'Move focus / select square' }],
-    instructions: ['Tap a piece to see its legal moves.', 'Tap a highlighted square to move.', 'Checkmate the king to win.'],
+    instructions: ['Tap a piece to see its legal moves.', 'Drag it to a highlighted square, or tap the square.', 'Checkmate the king to win.'],
     duration: 'long', multiplayer: true, featured: true, curatedRank: 1, releaseDate: '2026-12-23', aspectRatio: 1, art: { pattern: 'grid', hue: 30 },
   }),
   original({
@@ -49,7 +49,7 @@ export const classicGames: Game[] = [
     description: 'A falling-block puzzle with a landing preview, next-piece display and speed that rises every ten lines. Clear several lines at once for much bigger scores.',
     category: 'arcade', subcategory: 'High score', tags: ['blocks', 'falling blocks', 'lines', 'retro', 'high score', 'keyboard'],
     controls: ['keyboard', 'touch'], keyBindings: [{ keys: '← →', action: 'Move' }, { keys: '↑ / X', action: 'Rotate' }, { keys: '↓', action: 'Soft drop' }, { keys: 'Space', action: 'Hard drop' }, { keys: 'P', action: 'Pause' }],
-    instructions: ['Fill a complete row to clear it.', 'The outline shows where the piece will land.', 'Four lines at once scores the most.'],
+    instructions: ['On a touch screen, drag to move, tap to turn and flick down to drop.', 'Fill a complete row to clear it.', 'The outline shows where the piece will land.', 'Four lines at once scores the most.'],
     orientation: 'portrait', aspectRatio: 3 / 4, duration: 'medium', featured: true, curatedRank: 5, releaseDate: '2026-12-23', art: { pattern: 'tiles', hue: 290 },
   }),
   original({
@@ -87,7 +87,7 @@ export const classicGames: Game[] = [
     slug: 'checkers', title: 'Checkers', tagline: 'Jump, chain and crown your kings.',
     description: 'Checkers, also known as draughts, on an 8×8 board with mandatory jumps, multi-jump chains and kings. Play three computer levels or a friend on the same screen.',
     category: 'board', subcategory: 'Checkers', tags: ['checkers', 'draughts', '2 player', 'classic', 'strategy', 'computer'],
-    controls: TWO_PLAYER_CONTROLS, instructions: ['Move diagonally forward.', 'If you can jump, you must.', 'Reach the far row to crown a king.'],
+    controls: TWO_PLAYER_CONTROLS, instructions: ['Drag a piece, or tap it and then a square, to move diagonally forward.', 'If you can jump, you must.', 'Reach the far row to crown a king.'],
     duration: 'medium', multiplayer: true, curatedRank: 10, releaseDate: '2026-12-23', aspectRatio: 1, art: { pattern: 'tiles', hue: 12 },
   }),
   original({
@@ -132,7 +132,7 @@ export const classicGames: Game[] = [
     description: 'The classic sliding tile puzzle in three sizes. Every shuffle is solvable, tapping a distant tile pushes the whole row, and correctly placed tiles light up as you go.',
     category: 'puzzle', subcategory: 'Number', tags: ['15 puzzle', 'sliding', 'tiles', 'number', 'logic', 'classic'],
     controls: TWO_PLAYER_CONTROLS, keyBindings: [{ keys: 'Arrows', action: 'Slide a tile' }],
-    instructions: ['Slide tiles into the gap.', 'Put the numbers in order.', 'Fewer moves is better.'],
+    instructions: ['Swipe or tap tiles to slide them into the gap.', 'Put the numbers in order.', 'Fewer moves is better.'],
     curatedRank: 14, releaseDate: '2026-12-23', aspectRatio: 1, art: { pattern: 'tiles', hue: 35 },
   }),
   original({

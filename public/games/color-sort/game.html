@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en" data-voltara-game data-vt-scene data-vt-theme="synth">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Color Sort — VOLTARA</title>
+<link rel="canonical" href="https://voltara.dhurta.com/games/color-sort/" />
+<script src="../_shared/themes.js"></script>
+<link rel="stylesheet" href="../_shared/vt.css" />
+<link rel="stylesheet" href="../_shared/table.css" />
+<style>
+
+</style>
+</head>
+<body>
+<div class="vt-app">
+  <div class="vt-hud" id="hud">
+
+  </div>
+  <div class="vt-stage" id="stage">
+    <canvas class="vt-canvas" id="c" role="img" aria-label="Color Sort game area"></canvas>
+    <div class="vt-overlay" id="ov" hidden></div>
+  </div>
+</div>
+<script src="../_shared/vt.js"></script>
+<script src="../_shared/table.js"></script>
+<script src="../_shared/arcade.js"></script>
+<script>
+(function () {
+  var s, C = ['#ff4f5e', '#2f9bff', '#ffc62e', '#35c96f', '#a866ff', '#ff8a2b', '#23d3d0', '#ff7fc4', '#8d5b34', '#c4d0e4', '#1f6f54', '#4a4fd8'], MARK = '●▲■◆★✚♥▼○△□◇', bg = AK.sky(['#1c1740', '#2d2463', '#3b2f7a']);
+  var A = AK({ w: 390, h: 540, title: 'Color Sort', eyebrow: 'Every level can be solved', sub: 'Pour until each tube holds a single colour. You can only pour onto the same colour or into an empty tube.', hint: 'Tap two tubes, or drag from one to the other',
+    options: [{ label: VT.getBest('level') ? 'Continue' : 'Start', arg: 'go' }, { label: 'From level 1', arg: 1 }], best: 'level', hud: [['Level', function () { return s.lv; }], ['Pours', function () { return s.n; }]],
+    tools: [['Undo', function () { if (!s.hist.length || s.won) return; s.t = s.hist.pop(); s.sel = -1; s.an = null; s.n++; }], ['Restart', function () { if (s.won) return; s.t = s.first.map(function (q) { return q.slice(); }); s.hist = []; s.n = 0; s.sel = -1; s.an = null; }]],
+    reset: function (a) { s = { lv: a === 'go' ? (VT.getBest('level') || 0) + 1 : a, sel: -1 }; if (VT.preview) s.lv = 7; deal(); },
+    update: function (dt) { if (s.an && (s.an.t += dt * 3.6) >= 1) s.an = null; if (s.won) { s.won -= dt; if (s.won <= 0) { s.lv++; deal(); } } }, draw: draw });
+  function count(lv) { return Math.min(12, 3 + Math.floor((lv - 1) / 1.6)); }
+  function deal() { var n = count(s.lv), t; for (var tries = 0; tries < 200; tries++) { var b = []; for (var i = 0; i < n * 4; i++) b.push(i >> 2); VT.shuffle(b); t = []; for (i = 0; i < n; i++) t.push(b.slice(i * 4, i * 4 + 4)); t.push([], []); if (!t.some(done) && solve(t)) break; } s.t = t; s.first = t.map(function (q) { return q.slice(); }); s.hist = []; s.n = 0; s.sel = -1; s.won = 0; s.an = null; }
+  function done(t) { return t.length === 4 && t.every(function (c) { return c === t[0]; }); }
+  function run(t) { var c = t[t.length - 1], n = 0; while (n < t.length && t[t.length - 1 - n] === c) n++; return n; }
+  function can(a, b) { return a !== b && a.length && b.length < 4 && (!b.length || b[b.length - 1] === a[a.length - 1]); }
+  function pour(t, i, j) { var n = Math.min(run(t[i]), 4 - t[j].length); t[j] = t[j].concat(t[i].slice(-n)); t[i] = t[i].slice(0, -n); return n; }
+  /** Depth-first search over pours; returns the pours or null. Used to reject boards that cannot be solved. */
+  function solve(start) {
+    var seen = {}, left = 40000, out = [];
+    function go(t) { if (t.every(function (q) { return !q.length || done(q); })) return true; var k = t.map(function (q) { return q.join('.'); }).sort().join('|'); if (seen[k] || --left < 0) return false; seen[k] = 1; var m = []; for (var i = 0; i < t.length; i++) if (t[i].length && !done(t[i])) { var one = run(t[i]) === t[i].length, e = false; for (var j = 0; j < t.length; j++) if (can(t[i], t[j]) && !(one && !t[j].length)) { if (!t[j].length) { if (e) continue; e = true; } m.push([i, j, t[j].length ? 0 : 1]); } } m.sort(function (a, b) { return a[2] - b[2]; }); for (i = 0; i < m.length; i++) { var u = t.slice(); pour(u, m[i][0], m[i][1]); out.push(m[i]); if (go(u)) return true; out.pop(); } return false; }
+    return go(start.map(function (q) { return q.slice(); })) ? out : null;
+  }
+  function tap(i, drop) {
+    if (s.won) return; if (s.sel < 0) { if (s.t[i].length && !done(s.t[i])) { s.sel = i; VT.beep(420, 0.04, 'sine', 0.05); } return; } var a = s.sel; if (a === i) { if (!drop) s.sel = -1; return; }
+    if (!can(s.t[a], s.t[i])) { s.sel = s.t[i].length && !drop && !done(s.t[i]) ? i : -1; VT.beep(180, 0.06, 'triangle', 0.05); return; }
+    s.hist.push(s.t.slice()); s.t = s.t.slice(); var c = s.t[a][s.t[a].length - 1], n = pour(s.t, a, i); s.an = { a: a, b: i, c: c, n: n, t: 0 }; s.sel = -1; s.n++; VT.beep(300 + s.t[i].length * 70, 0.18, 'sine', 0.07); VT.buzz(8);
+    if (done(s.t[i])) { var p = pos()[i]; A.burst(p[0], p[1] - size()[1] / 2, [C[c], '#fff'], 16, 190); VT.beep(784, 0.2, 'triangle', 0.08); }
+    if (s.t.every(function (q) { return !q.length || done(q); })) { s.won = 1.5; VT.submit(s.lv, { key: 'level' }); A.pop(A.W / 2, A.H * 0.45, 'Level ' + s.lv + ' sorted', '#ffe27a', 32); VT.beep(1046, 0.3, 'triangle', 0.08); }
+  }
+  function lay() { var n = s.t.length, best = null; for (var r = 1; r < 4; r++) { var c = Math.ceil(n / r), h = Math.min(190, (A.H - 30) / r - 34), w = Math.min(h * 0.29, (A.W - 20) / c * 0.72); h = Math.min(h, w / 0.27); if (!best || w * h > best.w * best.h) best = { r: r, c: c, w: w, h: h }; } return best; }
+  function size() { var l = lay(); return [l.w, l.h]; }
+  function pos() { var l = lay(), gx = Math.min((A.W - 20) / l.c, l.w * 1.75), gy = l.h + 34, y0 = (A.H - gy * l.r) / 2 + 24; return s.t.map(function (_, i) { var r = i / l.c | 0, m = r === l.r - 1 ? s.t.length - r * l.c : l.c; return [A.W / 2 + (i % l.c - (m - 1) / 2) * gx, y0 + r * gy + l.h / 2]; }); }
+  function draw(c) {
+    bg(c, A.W, A.H); var P = pos(), z = size(), w = z[0], h = z[1], u = (h - w * 0.3) / 4.25;
+    s.t.forEach(function (t, i) {
+      var x = P[i][0], y = P[i][1], up = i === s.sel ? 14 : 0; if (i === s.sel && A.hold && A.hold.on) { x += VT.clamp(A.hold.x - A.hold.x0, -26, 26) * 0.5; up += 6; } y -= up; c.save(); c.translate(x, y); c.beginPath(); c.roundRect(-w / 2, -h / 2, w, h, [4, 4, w / 2, w / 2]); c.fillStyle = 'rgba(255,255,255,.09)'; c.fill(); c.save(); c.clip();
+      var b = h / 2, k = s.an, list = t.map(function (q) { return [q, 1]; }); if (k && k.b === i) for (var q = 0; q < k.n; q++) list[t.length - 1 - q][1] = k.t; if (k && k.a === i) for (q = 0; q < k.n; q++) list.push([k.c, 1 - k.t]);
+      list.forEach(function (q, n) { var hh = (u + (n ? 0 : w * 0.3)) * q[1]; c.fillStyle = C[q[0]]; c.fillRect(-w / 2, b - hh, w, hh + 1); b -= hh; if (q[1] > 0.9) { c.globalAlpha = 0.42; AK.text(c, MARK[q[0]], 0, b + u / 2, Math.min(w, u) * 0.5, '#0d0a24'); c.globalAlpha = 1; } }); if (t.length) { c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(-w / 2, b, w, 3); } c.fillStyle = 'rgba(255,255,255,.2)'; c.fillRect(-w * 0.34, -h / 2, w * 0.13, h); c.restore();
+      c.strokeStyle = i === s.sel ? '#ffe27a' : done(t) ? '#8df0b4' : 'rgba(255,255,255,.65)'; c.lineWidth = 3; c.beginPath(); c.moveTo(-w / 2, -h / 2); c.lineTo(-w / 2, h / 2 - w / 2); c.arc(0, h / 2 - w / 2, w / 2, Math.PI, 0, true); c.lineTo(w / 2, -h / 2); c.stroke(); AK.rr(c, -w / 2 - 4, -h / 2 - 5, w + 8, 7, 3.5, c.strokeStyle); if (done(t)) AK.rr(c, -w / 2 - 2, -h / 2 - 15, w + 4, 12, 4, '#e9c48b'); c.restore();
+    }); if (A.cur >= 0 && P[A.cur]) { c.strokeStyle = '#7fd0ff'; c.lineWidth = 3; c.strokeRect(P[A.cur][0] - w / 2 - 9, P[A.cur][1] - h / 2 - 12, w + 18, h + 22); }
+  }
+  A.points({ list: pos, drag: true, tap: tap, r: 1, dist: function (p, z) { var q = size(); return Math.max(Math.abs(p.x - z[0]) / (q[0] * 0.85), Math.abs(p.y - z[1]) / (q[1] * 0.62)); } });
+  A.boot();
+})();
+</script>
+</body>
+</html>

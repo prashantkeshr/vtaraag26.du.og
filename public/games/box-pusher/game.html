@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en" data-voltara-game data-vt-scene data-vt-theme="walnut">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Box Pusher — VOLTARA</title>
+<link rel="canonical" href="https://voltara.dhurta.com/games/box-pusher/" />
+<script src="../_shared/themes.js"></script>
+<link rel="stylesheet" href="../_shared/vt.css" />
+<link rel="stylesheet" href="../_shared/table.css" />
+<style>
+
+</style>
+</head>
+<body>
+<div class="vt-app">
+  <div class="vt-hud" id="hud">
+
+  </div>
+  <div class="vt-stage" id="stage">
+    <canvas class="vt-canvas" id="c" role="img" aria-label="Box Pusher game area"></canvas>
+    <div class="vt-overlay" id="ov" hidden></div>
+  </div>
+</div>
+<script src="../_shared/vt.js"></script>
+<script src="../_shared/table.js"></script>
+<script src="../_shared/arcade.js"></script>
+<script>
+(function () {
+  var s, D = [[0, -1], [1, 0], [0, 1], [-1, 0]], bg = AK.sky(['#2c3b52', '#1d2838']);
+  var A = AK({ w: 390, h: 440, title: 'Box Pusher', eyebrow: 'Every level can be solved', sub: 'Push each crate onto a marked spot. You can push but never pull, so think before you put one in a corner.', hint: 'Arrow keys, swipe, or tap where to walk',
+    options: [{ label: VT.getBest('level') ? 'Continue' : 'Start', arg: 'go' }, { label: 'From level 1', arg: 1 }], best: 'level', hud: [['Level', function () { return s.lv; }], ['Pushes', function () { return s.n; }]],
+    tools: [['Undo', undo], ['Restart', function () { if (!s.won) { s.b = s.first.b.slice(); s.p = s.first.p; s.hist = []; s.n = 0; s.q = []; snap(); } }]],
+    reset: function (a) { s = { lv: a === 'go' ? (VT.getBest('level') || 0) + 1 : a }; if (VT.preview) s.lv = 9; deal(); },
+    update: function (dt) { s.v += dt; var f = Math.min(1, dt * 18); s.x += (s.p % s.w - s.x) * f; s.y += ((s.p / s.w | 0) - s.y) * f; s.bv.forEach(function (v, i) { v[0] += (s.b[i] % s.w - v[0]) * f; v[1] += ((s.b[i] / s.w | 0) - v[1]) * f; }); if (s.won) { s.won -= dt; if (s.won <= 0) { s.lv++; deal(); } return; } if (s.q.length && s.v > 0.075) { s.v = 0; step(s.q.shift()); } }, draw: draw });
+  function reach(wall, box, from, w) { var seen = {}, q = [from]; seen[from] = -1; while (q.length) { var c = q.shift(); D.forEach(function (d, i) { var n = c + d[0] + d[1] * w; if (seen[n] === undefined && !wall[n] && box.indexOf(n) < 0) { seen[n] = [c, i]; q.push(n); } }); } return seen; }
+  /** Starts from the finished position and pulls crates away, so the reverse is always a solution. */
+  function make(lv) {
+    var w = Math.min(10, 7 + (lv / 5 | 0)), h = Math.min(10, 7 + (lv / 7 | 0)), k = Math.min(5, 1 + Math.floor((lv + 2) / 3)), best = null;
+    for (var tries = 0; tries < 60; tries++) {
+      var wall = [], i, x, y, fl = 0; for (i = 0; i < w * h; i++) wall.push(1); x = w >> 1; y = h >> 1; var target = (w - 2) * (h - 2) * 0.62; for (i = 0; i < 900 && fl < target; i++) { [[0, 0], [1, 0], [0, 1]].forEach(function (o) { var a = x + o[0], b = y + o[1]; if (a > 0 && b > 0 && a < w - 1 && b < h - 1 && wall[b * w + a]) { wall[b * w + a] = 0; fl++; } }); var d = D[VT.randInt(0, 3)]; x = VT.clamp(x + d[0], 1, w - 2); y = VT.clamp(y + d[1], 1, h - 2); }
+      var free = VT.shuffle(wall.map(function (v, i) { return v ? -1 : i; }).filter(function (i) { return i >= 0; })), goal = free.slice(0, k), box = goal.slice(), p = free[k], last = -1, turns = 0;
+      for (i = 0; i < 40 + lv * 14; i++) { var R = reach(wall, box, p, w), o = []; box.forEach(function (b, j) { D.forEach(function (d, e) { var v = d[0] + d[1] * w, a = b + v, z = a + v; if (R[a] !== undefined && !wall[z] && box.indexOf(z) < 0) o.push([j, a, z, e]); }); }); if (!o.length) break; var far = o.filter(function (m) { return m[0] * 4 + m[3] === last; }), m = far.length && Math.random() < 0.55 ? far[0] : o[VT.randInt(0, o.length - 1)]; box[m[0]] = m[1]; p = m[2]; if (m[0] * 4 + m[3] !== last) turns++; last = m[0] * 4 + m[3];
+        var off = box.filter(function (b) { return goal.indexOf(b) < 0; }).length, dist = 0; box.forEach(function (b, j) { dist += Math.abs(b % w - goal[j] % w) + Math.abs((b / w | 0) - (goal[j] / w | 0)); }); var sc = dist * 2 + Math.min(turns, 14 + lv); if (off === k && (!best || sc > best.sc)) best = { sc: sc, w: w, h: h, wall: wall, goal: goal, b: box.slice(), p: p }; } if (best && best.sc > 8 + k * 7 && tries > 12) break;
+    }
+    // Trim empty margins so the room fills the screen.
+    if (!best) return null; var X = [99, 0], Y = [99, 0]; best.wall.forEach(function (v, i) { if (!v) { var x = i % w, y = i / w | 0; X = [Math.min(X[0], x), Math.max(X[1], x)]; Y = [Math.min(Y[0], y), Math.max(Y[1], y)]; } }); var nw = X[1] - X[0] + 3, nh = Y[1] - Y[0] + 3, re = function (i) { return (i / w | 0) * nw - (Y[0] - 1) * nw + i % w - X[0] + 1; }, nwall = []; for (y = 0; y < nh; y++) for (x = 0; x < nw; x++) nwall.push(best.wall[(y + Y[0] - 1) * w + x + X[0] - 1]); return { w: nw, h: nh, wall: nwall, goal: best.goal.map(re), b: best.b.map(re), p: re(best.p) };
+  }
+  function deal() { var m; do m = make(s.lv); while (!m); s.w = m.w; s.h = m.h; s.wall = m.wall; s.goal = m.goal; s.b = m.b; s.p = m.p; s.first = { b: m.b.slice(), p: m.p }; s.hist = []; s.n = 0; s.q = []; s.v = 0; s.won = 0; s.dir = 2; snap(); }
+  function snap() { s.x = s.p % s.w; s.y = s.p / s.w | 0; s.bv = s.b.map(function (b) { return [b % s.w, b / s.w | 0]; }); }
+  function step(d) {
+    var v = D[d][0] + D[d][1] * s.w, n = s.p + v, i = s.b.indexOf(n); s.dir = d; if (s.wall[n]) { s.q = []; return; }
+    if (i >= 0) { var z = n + v; if (s.wall[z] || s.b.indexOf(z) >= 0) { s.q = []; return VT.beep(130, 0.06, 'triangle', 0.05); } s.hist.push([s.b.slice(), s.p, s.n]); s.b[i] = z; s.n++; var ok = s.goal.indexOf(z) >= 0; VT.beep(ok ? 620 : 200, ok ? 0.14 : 0.05, 'triangle', 0.08); VT.buzz(ok ? 16 : 6); }
+    else s.hist.push([s.b.slice(), s.p, s.n]); s.p = n;
+    if (s.b.every(function (b) { return s.goal.indexOf(b) >= 0; })) { s.won = 1.5; s.q = []; VT.submit(s.lv, { key: 'level' }); A.pop(A.W / 2, A.H / 2, 'Level ' + s.lv + ' done', '#ffe27a', 34); A.burst(A.W / 2, A.H / 2, ['#ffd84a', '#fff', '#7ee2a8'], 34, 320); [523, 659, 784].forEach(function (f, i) { setTimeout(function () { VT.beep(f, 0.18, 'triangle', 0.08); }, i * 90); }); }
+  }
+  function undo() { if (s.won || !s.hist.length) return; var h, n = s.n; do { h = s.hist.pop(); s.b = h[0]; s.p = h[1]; s.n = h[2]; } while (s.hist.length && s.n === n); s.q = []; }
+  function geo() { var u = Math.min((A.W - 12) / s.w, (A.H - 12) / s.h); return { u: u, x: (A.W - u * s.w) / 2, y: (A.H - u * s.h) / 2 }; }
+  function draw(c) {
+    var G = geo(), u = G.u; bg(c, A.W, A.H); for (var i = 0; i < s.w * s.h; i++) { var x = G.x + i % s.w * u, y = G.y + (i / s.w | 0) * u; if (s.wall[i]) continue; c.fillStyle = (i % s.w + (i / s.w | 0)) & 1 ? '#e6d2ad' : '#dcc69d'; c.fillRect(x, y, u + 0.5, u + 0.5); }
+    s.goal.forEach(function (g) { var x = G.x + (g % s.w + 0.5) * u, y = G.y + ((g / s.w | 0) + 0.5) * u; c.strokeStyle = '#d2492f'; c.lineWidth = u * 0.09; c.beginPath(); c.arc(x, y, u * 0.26, 0, 7); c.stroke(); AK.disc(c, x, y, u * 0.09, '#d2492f'); });
+    for (i = 0; i < s.w * s.h; i++) { if (!s.wall[i]) continue; x = i % s.w; y = i / s.w | 0; var near = false; for (var a = -1; a < 2; a++) for (var b = -1; b < 2; b++) { var X = x + a, Y = y + b; if (X >= 0 && Y >= 0 && X < s.w && Y < s.h && !s.wall[Y * s.w + X]) near = true; } if (!near) continue; X = G.x + x * u; Y = G.y + y * u; AK.rr(c, X, Y, u + 0.5, u + 0.5, u * 0.1, '#6d4a38'); AK.rr(c, X, Y, u + 0.5, u * 0.78, u * 0.1, '#a87455'); c.fillStyle = 'rgba(60,30,20,.35)'; c.fillRect(X, Y + u * 0.37, u, u * 0.05); c.fillRect(X + u * ((x + y) & 1 ? 0.3 : 0.62), Y, u * 0.05, u * 0.38); c.fillRect(X + u * ((x + y) & 1 ? 0.7 : 0.25), Y + u * 0.4, u * 0.05, u * 0.38); }
+    s.bv.forEach(function (v, i) { var X = G.x + v[0] * u, Y = G.y + v[1] * u, on = s.goal.indexOf(s.b[i]) >= 0, m = on ? ['#2d8a52', '#49b374', '#1f6b3d'] : ['#a5672c', '#d3924d', '#7c4a1c']; AK.rr(c, X + u * 0.07, Y + u * 0.13, u * 0.86, u * 0.84, u * 0.09, 'rgba(50,30,10,.35)'); AK.rr(c, X + u * 0.07, Y + u * 0.05, u * 0.86, u * 0.86, u * 0.09, m[2]); AK.rr(c, X + u * 0.1, Y + u * 0.07, u * 0.8, u * 0.8, u * 0.07, m[0]); AK.rr(c, X + u * 0.2, Y + u * 0.17, u * 0.6, u * 0.6, u * 0.04, m[1]); c.strokeStyle = m[0]; c.lineWidth = u * 0.1; c.beginPath(); c.moveTo(X + u * 0.25, Y + u * 0.72); c.lineTo(X + u * 0.75, Y + u * 0.22); c.stroke(); });
+    x = G.x + (s.x + 0.5) * u; y = G.y + (s.y + 0.5) * u; var d = D[s.dir]; c.fillStyle = 'rgba(50,30,10,.3)'; c.beginPath(); c.ellipse(x, y + u * 0.34, u * 0.27, u * 0.1, 0, 0, 7); c.fill(); AK.rr(c, x - u * 0.25, y - u * 0.05, u * 0.5, u * 0.4, u * 0.14, '#2b62d9'); AK.disc(c, x, y - u * 0.14, u * 0.23, '#f0c49b'); c.fillStyle = '#f2b10c'; c.beginPath(); c.arc(x, y - u * 0.18, u * 0.25, Math.PI, 0); c.fill(); AK.rr(c, x - u * 0.3, y - u * 0.21, u * 0.6, u * 0.07, u * 0.03, '#d18f00'); if (s.dir) { AK.disc(c, x - u * 0.08 + d[0] * u * 0.07, y - u * 0.07, u * 0.035, '#2a1710'); AK.disc(c, x + u * 0.08 + d[0] * u * 0.07, y - u * 0.07, u * 0.035, '#2a1710'); }
+  }
+  function key(d) { return function () { if (s.won) return; if (s.q.length < 3) s.q.push(d); }; }
+  A.key({ repeat: true, ArrowUp: key(0), KeyW: key(0), ArrowRight: key(1), KeyD: key(1), ArrowDown: key(2), KeyS: key(2), ArrowLeft: key(3), KeyA: key(3), KeyU: undo });
+  VT.swipe(A.canvas, function (dx, dy) { if (A.live() && !s.won) { if (s.q.length < 4) s.q.push(dx ? (dx > 0 ? 1 : 3) : dy > 0 ? 2 : 0); } }, { step: function () { return Math.max(26, geo().u * A.k * 0.8); }, tap: function (e) {
+    if (!A.live() || s.won) return; var p = A.at(e), G = geo(), x = Math.floor((p.x - G.x) / G.u), y = Math.floor((p.y - G.y) / G.u), c = y * s.w + x; if (x < 0 || y < 0 || x >= s.w || y >= s.h) return; var R = reach(s.wall, s.b, s.p, s.w), o = []; if (s.b.indexOf(c) >= 0) { D.forEach(function (d, i) { if (s.p + d[0] + d[1] * s.w === c) s.q = [i]; }); return; } if (R[c] === undefined) return; while (R[c] !== -1) { o.unshift(R[c][1]); c = R[c][0]; } s.q = o; } });
+  A.boot();
+})();
+</script>
+</body>
+</html>

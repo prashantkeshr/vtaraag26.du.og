@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en" data-voltara-game data-vt-scene data-vt-theme="ocean">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Block Puzzle — VOLTARA</title>
+<link rel="canonical" href="https://voltara.dhurta.com/games/block-puzzle/" />
+<script src="../_shared/themes.js"></script>
+<link rel="stylesheet" href="../_shared/vt.css" />
+<link rel="stylesheet" href="../_shared/table.css" />
+<style>
+
+</style>
+</head>
+<body>
+<div class="vt-app">
+  <div class="vt-hud" id="hud">
+
+  </div>
+  <div class="vt-stage" id="stage">
+    <canvas class="vt-canvas" id="c" role="img" aria-label="Block Puzzle game area"></canvas>
+    <div class="vt-overlay" id="ov" hidden></div>
+  </div>
+</div>
+<script src="../_shared/vt.js"></script>
+<script src="../_shared/table.js"></script>
+<script src="../_shared/arcade.js"></script>
+<script>
+(function () {
+  var N = 8, s, drag = null, C = ['#ff6b6b', '#ffb03a', '#3fd08a', '#3fa9ff', '#a77bff', '#ff7ac0', '#2fd3d3'], bg = AK.sky(['#0f2a52', '#17407a', '#1d5a94']);
+  var P = ['1', '11', '1/1', '111', '1/1/1', '1111', '1/1/1/1', '11111', '1/1/1/1/1', '11/11', '111/111', '11/11/11', '111/111/111', '10/11', '01/11', '11/10', '11/01', '100/100/111', '001/001/111', '111/100/100', '111/001/001', '10/10/11', '01/01/11', '111/100', '111/001', '110/011', '011/110', '10/11/01', '01/11/10', '111/010', '010/111'].map(function (q) { return q.split('/').map(function (r) { return r.split('').map(Number); }); });
+  var A = AK({ w: 400, h: 640, title: 'Block Puzzle', sub: 'Drag the three pieces onto the board. Fill a whole row or column to clear it. There’s no clock, but the game ends when nothing fits.', hint: 'Drag with a finger or the mouse',
+    hud: [['Lines', function () { return s.lines; }], ['Streak', function () { return s.run; }]], score: function () { return s.score; },
+    reset: function () { s = { g: [], score: 0, lines: 0, run: 0, tray: [], fl: [] }; for (var i = 0; i < N; i++) s.g.push([0, 0, 0, 0, 0, 0, 0, 0]); drag = null; deal(); if (VT.preview) for (i = 0; i < 9; i++) auto(); },
+    update: function (dt) { s.fl.forEach(function (f) { f.t -= dt; }); s.fl = s.fl.filter(function (f) { return f.t > 0; }); s.tray.forEach(function (t) { if (t) t.k = Math.min(1, t.k + dt * 5); }); }, draw: draw });
+  function deal() { // Always offers at least one piece that fits.
+    for (var tries = 0; tries < 60; tries++) { s.tray = [0, 1, 2].map(function () { return { m: P[VT.randInt(0, P.length - 1)], c: VT.randInt(1, 7), k: 0 }; }); if (any()) return; } s.tray[0].m = P[0]; }
+  function fits(m, x, y) { return m.every(function (r, j) { return r.every(function (v, i) { return !v || (s.g[y + j] && s.g[y + j][x + i] === 0); }); }); }
+  function spots(m) { var o = []; for (var y = 0; y < N; y++) for (var x = 0; x < N; x++) if (fits(m, x, y)) o.push([x, y]); return o; }
+  function any() { return s.tray.some(function (t) { return t && spots(t.m).length; }); }
+  function full(g) { var o = []; for (var i = 0; i < N; i++) { if (g[i].every(Boolean)) o.push(['r', i]); if (g.every(function (r) { return r[i]; })) o.push(['c', i]); } return o; }
+  function put(i, x, y) {
+    var t = s.tray[i], n = 0, G = geo(); t.m.forEach(function (r, j) { r.forEach(function (v, q) { if (v) { s.g[y + j][x + q] = t.c; n++; } }); }); s.tray[i] = null; s.score += n; var f = full(s.g);
+    if (f.length) { var hit = {}; f.forEach(function (l) { for (var q = 0; q < N; q++) hit[l[0] === 'r' ? q + ',' + l[1] : l[1] + ',' + q] = 1; }); Object.keys(hit).forEach(function (k) { var a = k.split(',').map(Number), c = s.g[a[1]][a[0]]; s.fl.push({ x: a[0], y: a[1], c: c, t: 0.28 }); s.g[a[1]][a[0]] = 0; A.burst(G.x + (a[0] + 0.5) * G.u, G.y + (a[1] + 0.5) * G.u, C[c - 1], 3, 150); }); s.run++; s.lines += f.length; var p = f.length * f.length * 10 * Math.min(5, s.run); s.score += p; A.pop(A.W / 2, G.y + G.u * (y + 1), '+' + p, '#ffe27a', 28 + f.length * 4); VT.beep(520 + f.length * 90, 0.2, 'triangle', 0.09); VT.buzz(18); if (f.length > 1) A.shake(4); } else { s.run = 0; VT.beep(260, 0.05, 'triangle', 0.07); VT.buzz(8); }
+    if (!s.tray.some(Boolean)) deal(); if (!any()) { VT.beep(140, 0.35, 'sawtooth', 0.06); A.end('Nothing fits', [['Lines', s.lines]]); }
+  }
+  function auto() { for (var i = 0; i < 3; i++) if (s.tray[i]) { var o = spots(s.tray[i].m); if (o.length) { o.sort(function (a, b) { return b[1] - a[1] || a[0] - b[0]; }); return put(i, o[0][0], o[0][1]); } } }
+  function geo() { var side = A.W > A.H * 0.95, u = side ? Math.min((A.H - 40) / N, (A.W - 260) / N) : Math.min((A.W - 28) / N, (A.H - 190) / N), b = u * N; return side ? { u: u, x: A.W / 2 - b / 2 - 100, y: (A.H - b) / 2, side: true } : { u: u, x: (A.W - b) / 2, y: Math.max(12, (A.H - b - 170) / 2), side: false }; }
+  function slot(i) { var G = geo(), b = G.u * N; return G.side ? [G.x + b + 110, G.y + b * (i + 0.5) / 3] : [A.W * (i + 0.5) / 3, G.y + b + 92]; }
+  function tile(c, x, y, u, col, a) { if (a !== undefined) c.globalAlpha = a; AK.rr(c, x + u * 0.03, y + u * 0.03, u * 0.94, u * 0.94, u * 0.17, col); c.fillStyle = 'rgba(255,255,255,.32)'; c.beginPath(); c.roundRect(x + u * 0.12, y + u * 0.1, u * 0.76, u * 0.2, u * 0.1); c.fill(); c.fillStyle = 'rgba(0,0,30,.16)'; c.beginPath(); c.roundRect(x + u * 0.08, y + u * 0.76, u * 0.84, u * 0.16, u * 0.08); c.fill(); c.globalAlpha = 1; }
+  function piece(c, m, col, cx, cy, u, a) { var w = m[0].length, h = m.length; m.forEach(function (r, j) { r.forEach(function (v, i) { if (v) tile(c, cx + (i - w / 2) * u, cy + (j - h / 2) * u, u, col, a); }); }); }
+  function cell() { var G = geo(), m = s.tray[drag.i].m; return [Math.round((drag.x - G.x) / G.u - m[0].length / 2), Math.round((drag.y - G.y) / G.u - m.length / 2)]; }
+  function draw(c) {
+    var G = geo(), u = G.u, b = u * N; bg(c, A.W, A.H); AK.rr(c, G.x - 8, G.y - 8, b + 16, b + 16, 16, 'rgba(255,255,255,.14)'); AK.rr(c, G.x - 2, G.y - 2, b + 4, b + 4, 10, '#0c2142');
+    for (var y = 0; y < N; y++) for (var x = 0; x < N; x++) { if (s.g[y][x]) tile(c, G.x + x * u, G.y + y * u, u, C[s.g[y][x] - 1]); else AK.rr(c, G.x + x * u + u * 0.05, G.y + y * u + u * 0.05, u * 0.9, u * 0.9, u * 0.14, '#15315c'); }
+    if (drag) { var q = cell(), t = s.tray[drag.i]; if (fits(t.m, q[0], q[1])) { var g = s.g.map(function (r) { return r.slice(); }); t.m.forEach(function (r, j) { r.forEach(function (v, i) { if (v) { g[q[1] + j][q[0] + i] = t.c; tile(c, G.x + (q[0] + i) * u, G.y + (q[1] + j) * u, u, C[t.c - 1], 0.45); } }); }); full(g).forEach(function (l) { c.fillStyle = 'rgba(255,255,255,.28)'; if (l[0] === 'r') c.fillRect(G.x, G.y + l[1] * u, b, u); else c.fillRect(G.x + l[1] * u, G.y, u, b); }); } }
+    s.fl.forEach(function (f) { var k = f.t / 0.28; c.globalAlpha = k; AK.rr(c, G.x + (f.x + 0.5 - k / 2) * u, G.y + (f.y + 0.5 - k / 2) * u, u * k, u * k, u * 0.15, '#fff'); c.globalAlpha = 1; });
+    s.tray.forEach(function (t, i) { if (!t || (drag && drag.i === i)) return; var p = slot(i), z = Math.min(u * 0.56, 118 / Math.max(t.m.length, t.m[0].length, 3)); piece(c, t.m, C[t.c - 1], p[0], p[1], z * (0.5 + 0.5 * t.k), spots(t.m).length ? 1 : 0.35); });
+    if (drag) piece(c, s.tray[drag.i].m, C[s.tray[drag.i].c - 1], drag.x, drag.y, u, 0.95);
+  }
+  function lift(e) { return e.pointerType === 'touch' ? geo().u * (s.tray[drag.i].m.length / 2 + 1.1) : 0; }
+  A.down(function (p, e) { if (drag) return; for (var i = 0; i < 3; i++) { var q = slot(i); if (s.tray[i] && Math.abs(p.x - q[0]) < 66 && Math.abs(p.y - q[1]) < 68) { drag = { i: i, id: e.pointerId }; drag.x = p.x; drag.y = p.y - lift(e); return VT.beep(420, 0.03, 'sine', 0.04); } } });
+  window.addEventListener('pointermove', function (e) { if (!drag || e.pointerId !== drag.id) return; var p = A.at(e); drag.x = p.x; drag.y = p.y - lift(e); });
+  window.addEventListener('pointerup', function (e) { if (!drag || e.pointerId !== drag.id) return; var q = cell(), i = drag.i; drag = null; if (A.live() && fits(s.tray[i].m, q[0], q[1])) put(i, q[0], q[1]); else VT.beep(170, 0.05, 'triangle', 0.04); });
+  window.addEventListener('pointercancel', function (e) { if (drag && e.pointerId === drag.id) drag = null; });
+  A.boot();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en" data-voltara-game data-vt-scene data-vt-theme="walnut">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Hoop Shot — VOLTARA</title>
+<link rel="canonical" href="https://voltara.dhurta.com/games/hoop-shot/" />
+<script src="../_shared/themes.js"></script>
+<link rel="stylesheet" href="../_shared/vt.css" />
+<link rel="stylesheet" href="../_shared/table.css" />
+<style>
+
+</style>
+</head>
+<body>
+<div class="vt-app">
+  <div class="vt-hud" id="hud">
+
+  </div>
+  <div class="vt-stage" id="stage">
+    <canvas class="vt-canvas" id="c" role="img" aria-label="Hoop Shot game area"></canvas>
+    <div class="vt-overlay" id="ov" hidden></div>
+  </div>
+</div>
+<script src="../_shared/vt.js"></script>
+<script src="../_shared/table.js"></script>
+<script src="../_shared/arcade.js"></script>
+<script>
+(function () {
+  var s, G = 900, R = 17, pull = null, sky = AK.sky(['#2a1c3d', '#7a3b5e', '#f08a5d']);
+  var A = AK({ w: 420, h: 600, title: 'Hoop Shot', sub: 'Pull back and let go to shoot. A clean swish is worth three, and a run of baskets keeps multiplying. Three misses end the round.', hint: 'Drag back, aim with the dots, release',
+    hud: [['Misses', function () { return s.miss + '/3'; }], ['Streak', function () { return s.run; }]], score: function () { return s.score; },
+    reset: function () { s = { score: 0, miss: 0, run: 0, best: 0, made: 0, net: 0 }; pull = null; place(true); },
+    size: function (dw, dh) { if (!s) return; if (s.fly) { place(false); return; } var h = s.hoop; h.bx += dw; h.x += dw; h.by = A.H * 0.36; h.y = h.by; s.b.y += dh; s.b.x = VT.clamp(s.b.x, Math.max(40, A.W - 600), Math.max(60, A.W * 0.48)); },
+    update: function (dt) {
+      s.net *= Math.pow(0.02, dt); s.hoop.t += dt; hoopMove(); if (VT.preview) { s.pv = (s.pv || 0) + 1; if (s.pv === 330) { pull = { x: 0, y: 0, dx: -(sol()[0]) / 7, dy: -(sol()[1]) / 7 }; } return; }
+      if (!s.fly) return; for (var i = 0; i < 4; i++) if (fly(dt / 4)) break;
+    }, draw: draw });
+  function place(first) { var y = A.H * 0.36; s.hoop = { x: A.W - 74, bx: A.W - 74, y: y, by: y, t: 0, mv: s.made > 14 ? 2 : s.made > 6 ? 1 : 0 }; s.b = { x: Math.max(A.W - 600, first ? A.W * 0.3 : VT.rand(50, A.W * 0.48)), y: A.H - VT.rand(90, first ? 110 : 190), vx: 0, vy: 0, a: 0 }; s.fly = false; s.clean = true; s.t = 0; }
+  function hoopMove() { if (s.fly && s.hoop.mv < 1) return; var h = s.hoop; if (h.mv) h.y = h.by + Math.sin(h.t * 1.3) * 46; if (h.mv > 1) h.x = h.bx - 24 + Math.sin(h.t * 0.8) * 22; }
+  // Velocity that would drop the ball through the ring; used for the attract picture only.
+  function sol() { var t = 1.35, dx = s.hoop.x - s.b.x, dy = s.hoop.y - s.b.y; return [dx / t, (dy - 0.5 * G * t * t) / t]; }
+  function fly(h) {
+    var b = s.b, o = s.hoop; s.t += h; b.vy += G * h; var py = b.y; b.x += b.vx * h; b.y += b.vy * h; b.a += b.vx * h / R;
+    hit(o.x - 27, o.y, 3); hit(o.x + 27, o.y, 3);
+    var bx = o.x + 36; if (b.x + R > bx && b.x - R < bx + 8 && b.y > o.y - 84 && b.y < o.y + 8) { if (b.x < bx + 4) { b.x = bx - R; if (b.vx > 0) b.vx *= -0.58; } else { b.x = bx + 8 + R; b.vx = Math.abs(b.vx) * 0.5; } s.clean = false; thud(); }
+    if (!s.in && b.vy > 0 && py < o.y && b.y >= o.y && Math.abs(b.x - o.x) < 24) { s.in = true; s.made++; s.run++; s.best = Math.max(s.best, s.run); var p = (s.clean ? 3 : 2) + Math.min(5, s.run - 1); s.score += p; s.net = 1; A.pop(o.x, o.y - 46, (s.clean ? 'Swish +' : '+') + p, s.clean ? '#ffe27a' : '#fff', 28); A.burst(o.x, o.y + 16, ['#ffe27a', '#fff'], s.clean ? 18 : 8, 180); VT.beep(700 + Math.min(6, s.run) * 60, 0.18, 'triangle', 0.09); VT.buzz(15); }
+    if (b.y > floor() - R) { b.y = floor() - R; if (b.vy > 60) thud(); b.vy *= -0.55; b.vx *= 0.8; s.b2 = (s.b2 || 0) + 1; }
+    if (b.x < R) { b.x = R; b.vx = Math.abs(b.vx) * 0.6; }
+    if (s.b2 > 1 || b.x > A.W + 60 || s.t > 5) { var ok = s.in; s.in = false; s.b2 = 0; if (!ok) { s.miss++; s.run = 0; VT.beep(160, 0.2, 'square', 0.05); if (s.miss === 3) { s.fly = false; A.end('Full time', [['Baskets', s.made], ['Best streak', s.best]]); return true; } } place(); return true; }
+  }
+  function hit(x, y, r) { var b = s.b, dx = b.x - x, dy = b.y - y, d = Math.hypot(dx, dy); if (d >= R + r || !d) return; dx /= d; dy /= d; b.x = x + dx * (R + r); b.y = y + dy * (R + r); var v = b.vx * dx + b.vy * dy; if (v < 0) { b.vx -= 1.62 * v * dx; b.vy -= 1.62 * v * dy; if (!s.in) s.clean = false; thud(); } }
+  function thud() { VT.beep(150, 0.05, 'triangle', 0.07); } function floor() { return A.H - 40; }
+  function vel() { var d = Math.hypot(pull.dx, pull.dy), m = Math.min(d, 150) / (d || 1); return [-pull.dx * m * 7, -pull.dy * m * 7]; }
+  function draw(c) {
+    sky(c, A.W, A.H); var f = floor(); c.fillStyle = '#38233f'; for (var i = 0; i < A.W / 58 + 1; i++) { var bw = 58, x = i * bw - 10, h = 90 + (i * 53) % 120; c.fillRect(x, f - h, bw - 4, h); } c.fillStyle = 'rgba(255,214,130,.55)'; for (i = 0; i < A.W / 7; i++) if ((i * 7) % 3) c.fillRect((i * 47) % (A.W + 30), f - 24 - (i * 29) % 80, 5, 7);
+    c.fillStyle = '#b5673b'; c.fillRect(-20, f, A.W + 40, 80); c.fillStyle = '#d98a55'; c.fillRect(-20, f, A.W + 40, 6); c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = 3; c.beginPath(); c.moveTo(A.W * 0.55, f + 18); c.lineTo(A.W + 20, f + 18); c.stroke();
+    var o = s.hoop; AK.rr(c, o.x + 52, o.y - 30, 10, f - o.y + 34, 3, '#4b4d59'); AK.rr(c, o.x + 40, o.y - 34, 20, 8, 3, '#4b4d59'); AK.rr(c, o.x + 36, o.y - 84, 9, 92, 3, '#f7f8fb'); c.fillStyle = '#e5484d'; c.fillRect(o.x + 36, o.y - 50, 9, 28);
+    var b = s.b, back = !s.in; if (s.in) ball(c, b); net(c, o); if (back) ball(c, b);
+    c.strokeStyle = '#ff6a3d'; c.lineWidth = 6; c.beginPath(); c.moveTo(o.x - 27, o.y); c.lineTo(o.x + 36, o.y); c.stroke();
+    if (pull && !s.fly) { var v = vel(), k = Math.hypot(v[0], v[1]) / 1050; for (i = 1; i < 11; i++) { var t = i * 0.058; c.globalAlpha = 1 - i / 13; AK.disc(c, b.x + v[0] * t, b.y + v[1] * t + 0.5 * G * t * t, 5 - i * 0.28, '#fff'); } c.globalAlpha = 1; c.strokeStyle = 'hsl(' + (120 - k * 110) + ',80%,60%)'; c.lineWidth = 4; c.beginPath(); c.arc(b.x, b.y, R + 8, -Math.PI / 2, -Math.PI / 2 + 6.28 * Math.min(1, k)); c.stroke(); }
+    else if (!s.fly && !A.over && !s.made && !s.miss) { c.strokeStyle = 'rgba(255,255,255,.7)'; c.lineWidth = 2; c.beginPath(); c.arc(b.x, b.y, R + 7 + Math.sin(A.t * 4) * 3, 0, 7); c.stroke(); }
+  }
+  function net(c, o) { c.strokeStyle = 'rgba(255,255,255,.85)'; c.lineWidth = 1.8; var d = 34 + s.net * 12, w = 14 + s.net * 6; c.beginPath(); for (var i = 0; i < 6; i++) { var a = -25 + i * 10, q = -w + i * w * 0.4; c.moveTo(o.x + a, o.y); c.lineTo(o.x + q, o.y + d); if (i < 5) { c.moveTo(o.x + a, o.y); c.lineTo(o.x + (a + 10) * 0.75, o.y + d * 0.5); c.moveTo(o.x + a + 10, o.y); c.lineTo(o.x + a * 0.75, o.y + d * 0.5); } } c.stroke(); }
+  function ball(c, b) { c.save(); c.translate(b.x, b.y); c.rotate(b.a); AK.disc(c, 0, 0, R, '#b4501c'); AK.disc(c, -1, -1.5, R - 2, '#f07f34'); c.strokeStyle = '#5a2610'; c.lineWidth = 1.8; c.beginPath(); c.moveTo(-R, 0); c.lineTo(R, 0); c.moveTo(0, -R); c.lineTo(0, R); c.moveTo(-11, -12); c.quadraticCurveTo(-3, 0, -11, 12); c.moveTo(11, -12); c.quadraticCurveTo(3, 0, 11, 12); c.stroke(); c.restore(); }
+  A.down(function (p, e) { if (s.fly) return; pull = { id: e.pointerId, x: p.x, y: p.y, dx: 0, dy: 0 }; });
+  window.addEventListener('pointermove', function (e) { if (!pull || e.pointerId !== pull.id) return; var p = A.at(e); pull.dx = p.x - pull.x; pull.dy = p.y - pull.y; });
+  window.addEventListener('pointerup', function (e) { if (!pull || e.pointerId !== pull.id) return; if (A.live() && Math.hypot(pull.dx, pull.dy) > 18) { var v = vel(); s.b.vx = v[0]; s.b.vy = v[1]; s.fly = true; s.t = 0; VT.beep(300, 0.08, 'sine', 0.07); } pull = null; });
+  window.addEventListener('pointercancel', function () { pull = null; });
+  A.boot();
+})();
+</script>
+</body>
+</html>

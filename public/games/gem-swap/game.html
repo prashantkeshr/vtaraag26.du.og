@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en" data-voltara-game data-vt-scene data-vt-theme="synth">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Gem Swap — VOLTARA</title>
+<link rel="canonical" href="https://voltara.dhurta.com/games/gem-swap/" />
+<script src="../_shared/themes.js"></script>
+<link rel="stylesheet" href="../_shared/vt.css" />
+<link rel="stylesheet" href="../_shared/table.css" />
+<style>
+
+</style>
+</head>
+<body>
+<div class="vt-app">
+  <div class="vt-hud" id="hud">
+
+  </div>
+  <div class="vt-stage" id="stage">
+    <canvas class="vt-canvas" id="c" role="img" aria-label="Gem Swap game area"></canvas>
+    <div class="vt-overlay" id="ov" hidden></div>
+  </div>
+</div>
+<script src="../_shared/vt.js"></script>
+<script src="../_shared/table.js"></script>
+<script src="../_shared/arcade.js"></script>
+<script>
+(function () {
+  var N = 8, s, sel = null, down = null, C = ['#ff4f6d', '#ffb52e', '#3ddc84', '#38b6ff', '#b36bff', '#f4f6ff'], D = ['#a81237', '#b36a00', '#0d8a46', '#0d62a8', '#5c22b0', '#8f9bc4'], bg = AK.sky(['#1a0f38', '#2c1759', '#40206b']);
+  var A = AK({ w: 400, h: 460, title: 'Gem Swap', sub: 'Swipe a gem to swap it with its neighbour. Line up three or more of a colour. Four in a row makes a beam gem, five makes a star that clears a whole colour.', hint: 'Swipe, or tap one gem and then its neighbour',
+    options: [{ label: '30 moves', arg: 'moves' }, { label: '90 seconds', arg: 'time' }], best: function (a) { return a || 'moves'; },
+    hud: [['Left', function () { return s.mode === 'time' ? Math.ceil(Math.max(0, s.left)) + 's' : s.left; }], ['Chain', function () { return '×' + Math.max(1, s.chain); }]], score: function () { return s.score; },
+    reset: function (m) { s = { mode: m, left: m === 'time' ? 90 : 30, score: 0, chain: 0, top: 1, g: [], busy: 0, st: 'idle', hint: 0, cur: [3, 3], kb: false }; sel = down = null; deal(); },
+    update: function (dt) {
+      if (s.mode === 'time' && !VT.preview) { s.left -= dt; if (s.left <= 0 && s.st === 'idle') return A.end('Time’s up', [['Best chain', '×' + s.top]]); }
+      var move = false; each(function (g, x, y) { var dx = x - g.x, dy = y - g.y; if (dx || dy) { move = true; g.v = Math.min(22, g.v + 60 * dt); var q = (Math.abs(dx) ? 9 : g.v) * dt; if (Math.hypot(dx, dy) <= q) { g.x = x; g.y = y; g.v = 0; } else { g.x += Math.sign(dx) * Math.min(Math.abs(dx), q); g.y += Math.sign(dy) * Math.min(Math.abs(dy), q); } } if (g.die) { g.die = Math.max(0, g.die - dt); move = true; } });
+      if (move) return; if (s.st === 'swap') { if (!match(true) && s.back) { swap(s.back); s.back = null; s.st = 'fall'; VT.beep(170, 0.1, 'triangle', 0.05); } }
+      else if (s.st === 'die') { drop(); s.st = 'fall'; }
+      else if (s.st === 'fall') { if (!match(false)) { s.st = 'idle'; s.chain = 0; s.hint = 0; if (!moves().length) { A.pop(A.W / 2, A.H / 2, 'New board', '#fff', 32); deal(); } if (s.mode === 'moves' && s.left <= 0 && !VT.preview) A.end('Out of moves', [['Best chain', '×' + s.top]]); } }
+      else { s.hint += dt; if (VT.preview && (s.pv = (s.pv || 0) + 1) < 60) { var m = moves(); if (m.length) go(m[0]); } }
+    }, draw: draw });
+  function each(f) { for (var y = 0; y < N; y++) for (var x = 0; x < N; x++) if (s.g[y][x]) f(s.g[y][x], x, y); }
+  function gem(x, y, k) { return { x: x, y: y, k: k === undefined ? VT.randInt(0, 5) : k, v: 0, p: '', die: 0 }; }
+  function deal() { do { s.g = []; for (var y = 0; y < N; y++) { s.g.push([]); for (var x = 0; x < N; x++) { var k; do k = VT.randInt(0, 5); while ((x > 1 && s.g[y][x - 1].k === k && s.g[y][x - 2].k === k) || (y > 1 && s.g[y - 1][x].k === k && s.g[y - 2][x].k === k)); s.g[y].push(gem(x, y, k)); } } } while (!moves().length); each(function (g, x, y) { if (!VT.reducedMotion) g.y = y - 9; }); if (s.st === 'idle') s.st = 'fall'; }
+  function runs() { var o = []; [[1, 0], [0, 1]].forEach(function (d) { for (var a = 0; a < N; a++) for (var b = 0; b < N;) { var at = function (i) { return d[0] ? s.g[a][i] : s.g[i][a]; }, k = at(b).k, e = b; while (e < N && at(e).k === k && k >= 0) e++; if (e - b > 2) o.push({ d: d, k: k, c: Array.from({ length: e - b }, function (_, i) { return d[0] ? [b + i, a] : [a, b + i]; }) }); b = Math.max(e, b + 1); } }); return o; }
+  function swap(m) { var a = s.g[m[1]][m[0]]; s.g[m[1]][m[0]] = s.g[m[3]][m[2]]; s.g[m[3]][m[2]] = a; }
+  function moves() { var o = []; for (var y = 0; y < N; y++) for (var x = 0; x < N; x++) [[1, 0], [0, 1]].forEach(function (d) { var X = x + d[0], Y = y + d[1]; if (X >= N || Y >= N) return; var m = [x, y, X, Y]; if (s.g[y][x].k < 0 || s.g[Y][X].k < 0) return o.push(m); swap(m); if (runs().length) o.push(m); swap(m); }); return o; }
+  function match(first) {
+    var kill = {}, make = [], r = runs(), star = null; if (first && s.last) [[0, 1, 2, 3], [2, 3, 0, 1]].forEach(function (q) { var a = s.g[s.last[q[1]]][s.last[q[0]]], b = s.g[s.last[q[3]]][s.last[q[2]]]; if (a.k < 0 && !star) { star = true; kill[s.last[q[0]] + ',' + s.last[q[1]]] = 1; each(function (g, x, y) { if (b.k < 0 || g.k === b.k) kill[x + ',' + y] = 1; }); } });
+    if (!r.length && !star) return false;
+    r.forEach(function (q) { q.c.forEach(function (c) { kill[c] = 1; }); if (q.c.length > 3) { var at = q.c.filter(function (c) { return s.last && first && ((c[0] === s.last[0] && c[1] === s.last[1]) || (c[0] === s.last[2] && c[1] === s.last[3])); })[0] || q.c[q.c.length >> 1]; make.push([at, q.c.length > 4 ? '*' : q.d[0] ? 'v' : 'h', q.k]); } });
+    var todo = Object.keys(kill); while (todo.length) { var c = todo.pop().split(',').map(Number), p = s.g[c[1]][c[0]].p; if (p === 'h' || p === 'v') for (var i = 0; i < N; i++) { var z = p === 'h' ? i + ',' + c[1] : c[0] + ',' + i; if (!kill[z]) { kill[z] = 1; todo.push(z); } } if (p === 'h' || p === 'v') { s.beam = (s.beam || []).concat([{ p: p, i: p === 'h' ? c[1] : c[0], t: A.t }]); VT.beep(900, 0.15, 'sawtooth', 0.05); } }
+    s.back = null; s.last = first ? s.last : null; s.chain++; s.top = Math.max(s.top, s.chain); var ks = Object.keys(kill), sx = 0, sy = 0, G = geo();
+    ks.forEach(function (q) { var c = q.split(',').map(Number), g = s.g[c[1]][c[0]]; g.die = 0.16; sx += c[0]; sy += c[1]; A.burst(G[0] + (c[0] + 0.5) * G[2], G[1] + (c[1] + 0.5) * G[2], C[g.k] || '#fff', ks.length > 14 ? 2 : 4, 130); });
+    make.forEach(function (m) { var g = s.g[m[0][1]][m[0][0]]; g.die = 0; g.p = m[1] === '*' ? '' : m[1]; g.k = m[1] === '*' ? -1 : m[2]; delete kill[m[0]]; });
+    var pts = ks.length * 10 * s.chain + (make.length ? 40 : 0); s.score += pts; A.pop(G[0] + (sx / ks.length + 0.5) * G[2], G[1] + (sy / ks.length + 0.5) * G[2], '+' + pts, s.chain > 1 ? '#ffe27a' : '#fff', 22 + Math.min(16, s.chain * 4)); VT.beep(360 + s.chain * 90, 0.12, 'triangle', 0.08); if (ks.length > 7) A.shake(5); s.dead = kill; s.st = 'die'; return true;
+  }
+  function drop() { for (var x = 0; x < N; x++) { var col = []; for (var y = N - 1; y >= 0; y--) if (!s.dead[x + ',' + y]) col.push(s.g[y][x]); var n = 0; for (y = N - 1; y >= 0; y--) { var g = col[N - 1 - y]; if (!g) { n++; g = gem(x, -n); g.y = -n; } s.g[y][x] = g; } } }
+  function go(m) { if (s.st !== 'idle' || A.over) return; swap(m); s.last = m; s.back = m; s.st = 'swap'; sel = null; var ok = runs().length || s.g[m[1]][m[0]].k < 0 || s.g[m[3]][m[2]].k < 0; if (ok) { if (s.mode === 'moves') s.left--; VT.buzz(8); } VT.beep(420, 0.04, 'sine', 0.05); }
+  function near(x, y, dx, dy) { var X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < N && Y < N) go([x, y, X, Y]); }
+  function geo() { var u = Math.min(A.W - 16, A.H - 16) / N; return [(A.W - u * N) / 2, (A.H - u * N) / 2, u]; }
+  function shape(c, k, r) { var p = [], i, a; if (k === 0) { c.beginPath(); c.moveTo(0, r * 0.95); c.bezierCurveTo(-r * 1.5, -r * 0.1, -r * 0.7, -r * 1.15, 0, -r * 0.45); c.bezierCurveTo(r * 0.7, -r * 1.15, r * 1.5, -r * 0.1, 0, r * 0.95); return; } var n = [0, 4, 6, 40, 3, 8][k], o = [0, Math.PI / 4, 0, 0, -Math.PI / 2, Math.PI / 8][k], q = [0, 1.12, 1, 0.92, 1.18, 1][k]; if (k === 1) { c.beginPath(); c.roundRect(-r * 0.82, -r * 0.82, r * 1.64, r * 1.64, r * 0.3); return; } for (i = 0; i < n; i++) { a = o + i * 6.2832 / n; p.push([Math.cos(a) * r * q, Math.sin(a) * r * q + (k === 4 ? r * 0.22 : 0)]); } c.beginPath(); p.forEach(function (z, i) { if (i) c.lineTo(z[0], z[1]); else c.moveTo(z[0], z[1]); }); c.closePath(); }
+  function base(c, k, u) {
+    var r = u * 0.37;
+    shape(c, k, r); c.lineWidth = u * 0.07; c.strokeStyle = D[k]; c.stroke(); c.fillStyle = D[k]; c.fill(); c.save(); c.translate(-r * 0.04, -r * 0.09); c.scale(0.86, 0.86); shape(c, k, r); c.fillStyle = C[k]; c.fill(); c.scale(0.55, 0.55); c.translate(0, -r * 0.12); shape(c, k, r); c.fillStyle = 'rgba(255,255,255,.3)'; c.fill(); c.restore(); c.fillStyle = 'rgba(255,255,255,.75)'; c.beginPath(); c.ellipse(-r * 0.36, -r * 0.42, r * 0.2, r * 0.11, -0.6, 0, 7); c.fill();
+  }
+  // Gems are drawn once per size and then copied, which is far cheaper than redrawing the paths.
+  var bank = {}, bankU = 0;
+  function sprite(k, u) { var z = u * A.k * Math.min(2, window.devicePixelRatio || 1); if (Math.abs(z - bankU) > 0.5) { bank = {}; bankU = z; } if (!bank[k]) { var b = bank[k] = document.createElement('canvas'), n = b.width = b.height = Math.ceil(z), g = b.getContext('2d'); g.lineJoin = 'round'; g.translate(n / 2, n / 2); g.scale(z / u, z / u); base(g, k, u); } return bank[k]; }
+  function paint(c, g, u) {
+    var r = u * 0.37; if (g.k < 0) { for (var i = 0; i < 10; i++) { c.fillStyle = C[i % 6]; c.beginPath(); c.moveTo(0, 0); var a = i * 0.628 + A.t; c.lineTo(Math.cos(a - 0.2) * r * 0.6, Math.sin(a - 0.2) * r * 0.6); c.lineTo(Math.cos(a) * r * 1.15, Math.sin(a) * r * 1.15); c.lineTo(Math.cos(a + 0.2) * r * 0.6, Math.sin(a + 0.2) * r * 0.6); c.fill(); } AK.disc(c, 0, 0, r * 0.42, '#fff'); return; }
+    c.drawImage(sprite(g.k, u), -u / 2, -u / 2, u, u);
+    if (g.p) { c.strokeStyle = '#fff'; c.lineWidth = u * 0.06; c.beginPath(); [-1, 0, 1].forEach(function (d) { if (g.p === 'h') { c.moveTo(-r * 0.8, d * r * 0.42); c.lineTo(r * 0.8, d * r * 0.42); } else { c.moveTo(d * r * 0.42, -r * 0.8); c.lineTo(d * r * 0.42, r * 0.8); } }); c.globalAlpha = 0.65 + Math.sin(A.t * 6) * 0.3; c.stroke(); c.globalAlpha = 1; }
+  }
+  function draw(c) {
+    var G = geo(), u = G[2]; bg(c, A.W, A.H); AK.rr(c, G[0] - 6, G[1] - 6, u * N + 12, u * N + 12, 16, 'rgba(255,255,255,.12)'); AK.rr(c, G[0], G[1], u * N, u * N, 11, '#1b0f3d'); c.fillStyle = 'rgba(255,255,255,.05)'; for (var y = 0; y < N; y++) for (var x = y & 1; x < N; x += 2) c.fillRect(G[0] + x * u, G[1] + y * u, u, u);
+    var h = s.st === 'idle' && s.hint > 7 ? moves()[0] : null; c.save(); c.beginPath(); c.rect(G[0], G[1], u * N, u * N); c.clip();
+    if (sel || s.kb) { var q = sel || s.cur; AK.rr(c, G[0] + q[0] * u + 2, G[1] + q[1] * u + 2, u - 4, u - 4, 9, sel ? 'rgba(255,255,255,.3)' : 'rgba(255,255,255,.16)'); }
+    each(function (g, x, y) { if (g.y < -1) return; c.save(); c.translate(G[0] + (g.x + 0.5) * u, G[1] + (g.y + 0.5) * u); if (g.die) c.scale(Math.max(0.05, g.die / 0.16), Math.max(0.05, g.die / 0.16)); if (h && ((x === h[0] && y === h[1]) || (x === h[2] && y === h[3]))) c.rotate(Math.sin(A.t * 9) * 0.14); paint(c, g, u); c.restore(); });
+    (s.beam || []).forEach(function (b) { var k = 1 - (A.t - b.t) * 3.5; if (k <= 0) return; c.globalAlpha = k; c.fillStyle = '#fff'; if (b.p === 'h') c.fillRect(G[0], G[1] + (b.i + 0.5 - k * 0.2) * u, u * N, u * 0.4 * k); else c.fillRect(G[0] + (b.i + 0.5 - k * 0.2) * u, G[1], u * 0.4 * k, u * N); c.globalAlpha = 1; }); if (s.beam) s.beam = s.beam.filter(function (b) { return A.t - b.t < 0.3; }); c.restore();
+  }
+  A.down(function (p, e) { var G = geo(), x = Math.floor((p.x - G[0]) / G[2]), y = Math.floor((p.y - G[1]) / G[2]); if (x < 0 || y < 0 || x >= N || y >= N) { sel = null; return; } s.kb = false; if (sel && Math.abs(sel[0] - x) + Math.abs(sel[1] - y) === 1) { go([sel[0], sel[1], x, y]); down = null; return; } sel = [x, y]; down = { id: e.pointerId, p: p, x: x, y: y }; });
+  window.addEventListener('pointermove', function (e) { if (!down || e.pointerId !== down.id) return; var p = A.at(e), dx = p.x - down.p.x, dy = p.y - down.p.y; if (Math.max(Math.abs(dx), Math.abs(dy)) < geo()[2] * 0.4) return; var d = down; down = null; sel = null; if (Math.abs(dx) > Math.abs(dy)) near(d.x, d.y, Math.sign(dx), 0); else near(d.x, d.y, 0, Math.sign(dy)); });
+  ['pointerup', 'pointercancel'].forEach(function (t) { window.addEventListener(t, function () { down = null; }); });
+  function k(dx, dy) { return function () { s.kb = true; if (sel) { var q = sel; sel = null; s.cur = [VT.clamp(q[0] + dx, 0, 7), VT.clamp(q[1] + dy, 0, 7)]; near(q[0], q[1], dx, dy); } else s.cur = [VT.clamp(s.cur[0] + dx, 0, 7), VT.clamp(s.cur[1] + dy, 0, 7)]; }; }
+  A.key({ ArrowLeft: k(-1, 0), ArrowRight: k(1, 0), ArrowUp: k(0, -1), ArrowDown: k(0, 1), Space: function () { s.kb = true; sel = sel ? null : s.cur.slice(); } });
+  A.boot();
+})();
+</script>
+</body>
+</html>

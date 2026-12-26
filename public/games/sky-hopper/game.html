@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en" data-voltara-game data-vt-scene data-vt-theme="ocean">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Sky Hopper — VOLTARA</title>
+<link rel="canonical" href="https://voltara.dhurta.com/games/sky-hopper/" />
+<script src="../_shared/themes.js"></script>
+<link rel="stylesheet" href="../_shared/vt.css" />
+<link rel="stylesheet" href="../_shared/table.css" />
+<style>
+
+</style>
+</head>
+<body>
+<div class="vt-app">
+  <div class="vt-hud" id="hud">
+
+  </div>
+  <div class="vt-stage" id="stage">
+    <canvas class="vt-canvas" id="c" role="img" aria-label="Sky Hopper game area"></canvas>
+    <div class="vt-overlay" id="ov" hidden></div>
+  </div>
+</div>
+<script src="../_shared/vt.js"></script>
+<script src="../_shared/table.js"></script>
+<script src="../_shared/arcade.js"></script>
+<script>
+(function () {
+  var s, sky = AK.sky(['#2b6fc4', '#7fc0ee', '#fde3b8']), GAPX = 235, PW = 64;
+  var A = AK({ w: 360, h: 600, title: 'Sky Hopper', sub: 'Tap to flap. Glide through the gaps between the stone towers and grab the stars.', hint: 'Space or tap to flap',
+    hud: [['Stars', function () { return s.stars; }]], score: function () { return s.score; },
+    reset: function () { s = { y: 260, vy: -200, sp: 145, x: 0, score: 0, stars: 0, wing: 0, p: [] }; for (var i = 0; i < 5; i++) tower(); },
+    update: function (dt) {
+      s.sp = Math.min(235, 145 + s.score * 2.2); s.x += s.sp * dt; s.vy = Math.min(560, s.vy + 1250 * dt); s.y += s.vy * dt; s.wing += dt * (s.vy < 0 ? 22 : 7);
+      if (VT.preview) { var n = s.p.filter(function (p) { return p.x + PW > s.x + bx() - 14; })[0]; if (s.y > n.y + n.g * 0.24 && s.vy > -100) flap(); }
+      if (s.p[0].x + PW < s.x - 60) { s.p.shift(); tower(); }
+      var X = s.x + bx();
+      s.p.forEach(function (p) {
+        if (!p.done && p.x + PW / 2 < X) { p.done = true; s.score++; VT.beep(660, 0.07, 'triangle', 0.06); }
+        if (p.star && Math.hypot(p.x + PW / 2 + p.sx - X, p.y + p.sy - s.y) < 27) { p.star = false; s.stars++; s.score += 2; A.burst(bx(), s.y, '#ffd84a', 10); A.pop(bx(), s.y - 26, '+2', '#ffe98a'); VT.beep(990, 0.12, 'triangle', 0.07); }
+        // Circle against the two towers.
+        var nx = VT.clamp(X, p.x, p.x + PW); [[-900, p.y - p.g / 2], [p.y + p.g / 2, 2000]].forEach(function (q) { var ny = VT.clamp(s.y, q[0], q[1]); if (Math.hypot(nx - X, ny - s.y) < 12) die(); });
+      });
+      if (s.y > A.H - 40) die(); if (s.y < 8) { s.y = 8; s.vy = Math.max(0, s.vy); }
+    },
+    after: function (dt) { if (s.y < A.H - 38) { s.vy += 1300 * dt; s.y += s.vy * dt; } },
+    draw: draw });
+  function bx() { return Math.min(130, A.W * 0.3); }
+  function tower() { var l = s.p[s.p.length - 1], n = l ? l.n + 1 : 0, g = Math.max(128, 184 - n * 1.6), m = 70 + g / 2, y = VT.rand(m, A.H - 100 - g / 2); if (l) y = VT.clamp(y, l.y - 190, l.y + 190); s.p.push({ n: n, x: l ? l.x + GAPX : 420, y: y, g: g, star: n % 2 === 1, sx: VT.rand(-10, 10), sy: VT.rand(-g * 0.22, g * 0.22) }); }
+  function flap() { s.vy = -395; VT.beep(380, 0.05, 'sine', 0.06); A.burst(bx() - 12, s.y + 10, 'rgba(255,255,255,.8)', 3, 60, 60); }
+  function die() { if (VT.preview || A.over) return; A.burst(bx(), s.y, ['#ff8a5c', '#fff', '#ffd84a'], 22, 240); A.shake(7); VT.beep(140, 0.3, 'sawtooth', 0.06); A.end('Down you go', [['Stars', s.stars]]); }
+  function hills(c, f, base, amp, col) { c.fillStyle = col; c.beginPath(); c.moveTo(-20, A.H + 20); for (var x = -20; x <= A.W + 40; x += 20) { var u = (x + s.x * f) / 90; c.lineTo(x, A.H - base - Math.sin(u) * amp - Math.sin(u * 2.3 + 1) * amp * 0.45); } c.lineTo(A.W + 40, A.H + 20); c.fill(); }
+  function stone(c, x, y, h, top) {
+    AK.rr(c, x, y, PW, h, 6, '#75655e'); AK.rr(c, x, y, PW * 0.32, h, 6, '#9a887e'); c.fillStyle = 'rgba(40,25,30,.28)'; c.fillRect(x + PW * 0.8, y, PW * 0.2, h);
+    c.strokeStyle = 'rgba(40,25,30,.25)'; c.lineWidth = 2; c.beginPath(); for (var i = 1; i * 34 < h; i++) { var yy = top ? y + h - i * 34 : y + i * 34; c.moveTo(x + 3, yy); c.lineTo(x + PW - 3, yy); c.moveTo(x + (i % 2 ? 22 : 42), yy); c.lineTo(x + (i % 2 ? 22 : 42), Math.max(y, yy - 34)); } c.stroke();
+    var cy = top ? y + h - 16 : y; AK.rr(c, x - 6, cy, PW + 12, 16, 5, '#b9a596'); AK.rr(c, x - 6, top ? cy + 10 : cy - 3, PW + 12, 7, 4, top ? '#8a776c' : '#6fbf55');
+  }
+  function star(c, x, y, r) { var p = []; for (var i = 0; i < 10; i++) { var a = i * Math.PI / 5 - Math.PI / 2 + Math.sin(A.t * 3) * 0.15, q = i % 2 ? r * 0.48 : r; p.push([x + Math.cos(a) * q, y + Math.sin(a) * q]); } AK.poly(c, p, '#ffcf33'); c.lineWidth = 2; c.strokeStyle = '#c98a00'; c.stroke(); }
+  function draw(c) {
+    sky(c, A.W, A.H); AK.disc(c, A.W * 0.78, A.H * 0.2, 60, 'rgba(255,246,214,.35)'); AK.disc(c, A.W * 0.78, A.H * 0.2, 36, '#fff6d6');
+    c.fillStyle = 'rgba(255,255,255,.6)'; for (var i = 0; i < 6; i++) { var cx = ((i * 190 - s.x * 0.16) % (A.W + 240) + A.W + 240) % (A.W + 240) - 110, y = 60 + (i * 97) % 220; c.beginPath(); c.ellipse(cx, y, 46, 14, 0, 0, 7); c.ellipse(cx + 22, y - 10, 24, 14, 0, 0, 7); c.fill(); }
+    hills(c, 0.22, 120, 38, '#7fa7b8'); hills(c, 0.42, 70, 26, '#5c9a7a');
+    s.p.forEach(function (p) { var x = p.x - s.x; if (x > A.W + 20) return; stone(c, x, -30, p.y - p.g / 2 + 30, true); stone(c, x, p.y + p.g / 2, A.H - p.y, false); if (p.star) star(c, x + PW / 2 + p.sx, p.y + p.sy, 13); });
+    c.fillStyle = '#4d8b45'; c.fillRect(-20, A.H - 30, A.W + 40, 60); c.fillStyle = '#74b955'; c.fillRect(-20, A.H - 30, A.W + 40, 8);
+    c.save(); c.translate(bx(), s.y); c.rotate(VT.clamp(s.vy / 700, -0.45, 1.1));
+    AK.poly(c, [[-12, 2], [-26, -5], [-24, 8]], '#d9502e'); c.fillStyle = '#ff7a4d'; c.beginPath(); c.ellipse(0, 0, 17, 14, 0, 0, 7); c.fill(); c.fillStyle = '#ffe3c2'; c.beginPath(); c.ellipse(3, 6, 11, 7, 0, 0, 7); c.fill();
+    AK.poly(c, [[14, -3], [27, 1], [14, 5]], '#ffc83d'); AK.disc(c, 8, -5, 4.6, '#fff'); AK.disc(c, 9.5, -5, 2.3, '#1b1b22');
+    c.save(); c.translate(-4, 0); c.rotate(Math.sin(s.wing) * 0.8); c.fillStyle = '#e35d33'; c.beginPath(); c.ellipse(-7, 0, 12, 6.5, 0.2, 0, 7); c.fill(); c.restore(); c.restore();
+  }
+  A.down(flap); A.key({ Space: flap, ArrowUp: flap, KeyW: flap });
+  A.boot();
+})();
+</script>
+</body>
+</html>
