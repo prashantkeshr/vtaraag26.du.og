@@ -23,8 +23,34 @@ import type { Game } from '../src/types/game';
  * without a redirect.
  */
 
-/** Bump when page text changes meaningfully; used as <lastmod>. */
+/** <lastmod> dates. Bump the one whose page text changed; search engines ignore dates that move for no reason. */
 const CONTENT_UPDATED = '2026-12-23';
+/** Home, discover, category and collection pages: bump when games are added. */
+const LISTS_UPDATED = '2026-12-26';
+/** Game pages whose own text changed after CONTENT_UPDATED. New games use their release date. */
+const GAMES_UPDATED: Record<string, string> = Object.fromEntries(['chess', 'checkers', 'block-drop', 'slide-puzzle', 'backgammon', 'dominoes'].map((slug) => [slug, '2026-12-26']));
+
+function lastmod(path: string): string {
+  if (/^\/(about|privacy|terms|contact)\/$/.test(path)) return CONTENT_UPDATED;
+  const slug = path.match(/^\/games\/([^/]+)\/$/)?.[1] ?? path.match(/^\/games\/([^/]+)\//)?.[1];
+  if (!slug) return LISTS_UPDATED;
+  const local = path !== gameUrl(slug);
+  const release = games.find((g) => g.slug === slug)?.releaseDate ?? '';
+  return [CONTENT_UPDATED, release, local ? '' : GAMES_UPDATED[slug] ?? ''].sort().pop()!;
+}
+
+/** /llms.txt: a plain summary of the site for AI assistants (llmstxt.org). */
+function llmsTxt(origin: string): string {
+  const listed = categories.map((c) => [c, playableGames.filter((g) => g.category === c.id)] as const).filter(([, l]) => l.length);
+  return [
+    '# VOLTARA',
+    `> ${staticMeta.home.description}`,
+    'Every game runs in the browser on phones, tablets and computers. Games are free, with no download, account or betting. Multiplayer games are played on one shared screen or against the computer; there is no online play against strangers.',
+    ...listed.map(([c, l]) => `## ${c.name} games\n\n${l.map((g) => `- [${g.title}](${origin}${gameUrl(g.slug)}): ${g.tagline}${g.players ? ` Players: ${g.players}.` : ''}`).join('\n')}`),
+    `## Collections\n\n${collections.map((c) => `- [${c.title}](${origin}${collectionUrl(c.id)}): ${c.description}`).join('\n')}`,
+    `## Pages in other languages\n\n${playableGames.flatMap((g) => (localPages[g.slug] ?? []).map((l) => `- [${l.name}](${origin}${localUrl(g.slug, l.lang)}): ${g.title} in ${langs[l.lang].label}`)).join('\n')}`,
+  ].join('\n\n') + '\n';
+}
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -191,8 +217,9 @@ export function staticPages(siteUrl: string, googleVerification: string): Plugin
       if (origin) {
         const urls = all
           .filter((p) => !p.noindex)
-          .map((p) => `  <url><loc>${origin}${p.path}</loc><lastmod>${CONTENT_UPDATED}</lastmod>${p.type === 'game' && p.image ? `<image:image><image:loc>${origin}/${p.image}</image:loc></image:image>` : ''}</url>`);
+          .map((p) => `  <url><loc>${origin}${p.path}</loc><lastmod>${lastmod(p.path)}</lastmod>${p.type === 'game' && p.image ? `<image:image><image:loc>${origin}/${p.image}</image:loc></image:image>` : ''}</url>`);
         writeFileSync(join(out, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${urls.join('\n')}\n</urlset>\n`);
+        writeFileSync(join(out, 'llms.txt'), llmsTxt(origin));
         writeFileSync(join(out, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${origin}/sitemap.xml\n`);
       } else {
         writeFileSync(join(out, 'robots.txt'), 'User-agent: *\nAllow: /\n');
@@ -203,7 +230,7 @@ export function staticPages(siteUrl: string, googleVerification: string): Plugin
       // Route HTML stays out (the SPA shell serves every route offline); game HTML goes in.
       const files = walk(out)
         .map((f) => relative(out, f).split(sep).join('/'))
-        .filter((f) => !['sw.js', '404.html', 'CNAME', '.nojekyll', 'sitemap.xml', 'robots.txt'].includes(f) && !f.endsWith('.map'))
+        .filter((f) => !['sw.js', '404.html', 'CNAME', '.nojekyll', 'sitemap.xml', 'robots.txt', 'llms.txt'].includes(f) && !f.endsWith('.map'))
         .filter((f) => !f.endsWith('.html') || f === 'index.html' || /^games\/[^/]+\/game\.html$/.test(f));
       const hash = createHash('sha1');
       files.forEach((f) => hash.update(f).update(readFileSync(join(out, f))));
