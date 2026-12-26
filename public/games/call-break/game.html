@@ -110,6 +110,7 @@
     T.cancel(); clearAsk(); var x = TT.load(), o = [{ label: 'New game', onAction: start }]; if (x && x.scores) o.unshift({ label: 'Resume game', onAction: function () { resume(x); } });
     VT.menu(ov, { eyebrow: 'You and three computer players', title: 'Call Break', sub: 'Spades are always trump. Call how many tricks you will win, then win at least that many. Highest score after five rounds takes it.', options: o });
   }
+  VT.flickUp(table, '.pc.can');
   $('#new').addEventListener('click', menu); new ResizeObserver(draw).observe(table);
   g = { scores: [], dealer: 0, hands: C.deal(), bids: [0, 0, 0, 0], won: [0, 0, 0, 0], trick: [], seen: [], turn: 0, phase: 'over', msg: '' }; draw(); menu();
   if (VT.preview) setTimeout(function () {

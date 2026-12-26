@@ -148,6 +148,14 @@
     render();
   }
 
+  var held = -1;
+  function under(t) { return t ? sq.indexOf(t.closest('.sq')) : -1; }
+  VT.drag(board, {
+    grab: function (t) { held = under(t); if (held < 0 || busy || !ov.hidden) return null; var at = part.length > 1 ? held === part[part.length - 1] : options().some(function (m) { return m.path[0] === held; }) || part[0] === held || (b[held] * turn > 0 && legal(b, turn).some(function (m) { return m.path[0] === held; })); return at ? sq[held].querySelector('.pc') : null; },
+    lift: function () { if (part.length < 2) { part = [held]; render(); } var p = sq[held].querySelector('.pc'); if (p) p.style.opacity = 0.25; },
+    drop: function (t) { var i = under(t); if (i >= 0 && i !== held && options().some(function (m) { return m.path[part.length] === i; })) { tap(i); VT.buzz(12); } else render(); },
+  });
+
   function go(m) {
     hist.push({ b: b, turn: turn, last: last, quiet: quiet });
     quiet = m.cap.length || Math.abs(b[m.path[0]]) === 1 ? 0 : quiet + 1;

@@ -339,3 +339,9 @@ html[data-lang]:not([data-lang='tr'], [data-lang='es']) { --mono: system-ui, 'Se
 html[data-lang]:not([data-lang='tr'], [data-lang='es']) :is(.vt-stat b, .vt-eyebrow) { font-size: 12px; line-height: 1.25; }
 html[data-lang] .seat :is(b, small) { line-height: 1.2; }
 html[data-lang] :is(.msg, .vt-msg, .vt-sub, #say) { text-wrap: balance; }
+
+/* ── Touch and speed ───────────────────────────────────────── */
+html { -webkit-touch-callout: none; }
+.vt-hud { contain: layout style; }
+.vt-stage { contain: layout paint; }
+.vt-ghost { position: fixed; z-index: 90; margin: 0; pointer-events: none; will-change: transform; filter: drop-shadow(0 12px 10px rgba(0, 0, 0, 0.45)); display: grid; place-items: center; }

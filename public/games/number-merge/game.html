@@ -200,14 +200,8 @@
     if (map[e.code]) { e.preventDefault(); move(map[e.code]); }
     if (e.code === 'KeyU') undo();
   });
-  var sx = 0, sy = 0, tracking = false;
-  board.addEventListener('pointerdown', function (e) { sx = e.clientX; sy = e.clientY; tracking = true; board.setPointerCapture(e.pointerId); });
-  board.addEventListener('pointerup', function (e) {
-    if (!tracking) return; tracking = false;
-    var dx = e.clientX - sx, dy = e.clientY - sy;
-    if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
-    move(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'));
-  });
+  // Swipe anywhere, not only on the board.
+  VT.swipe(VT.$('.vt-stage'), function (dx, dy) { if (VT.$('#ov') && !VT.$('#ov').hidden) return; move(dx ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up'); });
   el.undo.addEventListener('click', undo);
   VT.$('#new').addEventListener('click', newGame);
 

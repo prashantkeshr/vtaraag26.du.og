@@ -160,7 +160,7 @@
   board.addEventListener('pointerdown', function (e) {
     var t = e.target.closest('.c'); if (!t || e.button === 2) return;
     pressI = +t.dataset.i; longFired = false;
-    if (e.pointerType !== 'mouse') pressT = setTimeout(function () { longFired = true; toggleFlag(pressI); if (navigator.vibrate) navigator.vibrate(20); }, 380);
+    if (e.pointerType !== 'mouse') pressT = setTimeout(function () { longFired = true; toggleFlag(pressI); VT.buzz(20); }, 380);
   });
   board.addEventListener('pointerup', function () { clearTimeout(pressT); });
   board.addEventListener('pointerleave', function () { clearTimeout(pressT); });

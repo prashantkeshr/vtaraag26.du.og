@@ -76,6 +76,7 @@
   function draw() {
     ctx.fillStyle = '#07080a'; ctx.fillRect(0, 0, view.w, view.h);
     var u = Math.floor(Math.min((view.h - 16) / R, (view.w - 16) / (C + 5))), ox = Math.floor((view.w - u * (C + 5)) / 2), oy = Math.floor((view.h - u * R) / 2);
+    U = Math.max(16, u);
     ctx.fillStyle = '#0d0f11'; ctx.fillRect(ox, oy, u * C, u * R);
     ctx.strokeStyle = '#181b1e'; ctx.lineWidth = 1; ctx.beginPath(); for (var i = 1; i < C; i++) { ctx.moveTo(ox + i * u + 0.5, oy); ctx.lineTo(ox + i * u + 0.5, oy + R * u); } for (i = 1; i < R; i++) { ctx.moveTo(ox, oy + i * u + 0.5); ctx.lineTo(ox + C * u, oy + i * u + 0.5); } ctx.stroke();
     ctx.strokeStyle = '#353b42'; ctx.lineWidth = 2; ctx.strokeRect(ox - 1, oy - 1, u * C + 2, u * R + 2);
@@ -94,6 +95,12 @@
     if (e.repeat || !ov.hidden) return;
     if (e.code === 'ArrowLeft' || e.code === 'KeyA') mv(-1); else if (e.code === 'ArrowRight' || e.code === 'KeyD') mv(1);
     else if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'KeyX') spin(); else if (e.code === 'Space') hard(); else if (e.code === 'KeyP') pause();
+  });
+  // Drag sideways or down to move, tap to rotate, flick down to drop.
+  var U = 24;
+  VT.swipe($('#c'), function (dx, dy) { if (!ov.hidden) return; if (dx) mv(dx); else if (dy > 0) soft(); }, {
+    step: function () { return U; }, tap: spin,
+    flick: function (dx, dy) { if (dy > 0 && ov.hidden) { hard(); VT.buzz(14); } },
   });
   var rep = 0;
   function stop() { clearInterval(rep); rep = 0; }

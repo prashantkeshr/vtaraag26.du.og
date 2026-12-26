@@ -15,8 +15,10 @@
   .tok { transition: transform var(--ms, 170ms) cubic-bezier(.4, 0, .3, 1); } .tok.free { transition: none; }
   .tok .sc { transition: transform .15s; } .tok.hop .up { animation: hop var(--ms, 170ms) ease-in-out; }
   @keyframes hop { 45% { transform: translateY(-34px); } }
-  .tok.on .halo { opacity: .9; animation: halo 1.1s ease-in-out infinite; } .halo { opacity: 0; } @keyframes halo { 50% { transform: scale(1.25); opacity: .3; } }
+  .tok.on .halo { opacity: .9; animation: halo 1.1s steps(8) infinite; } .halo { opacity: 0; } @keyframes halo { 50% { transform: scale(1.25); opacity: .3; } }
   .die { --s: 62px; } .tall .die { --s: 46px; } .tall .box { grid-template-columns: auto 1fr; } .tall .msg { text-align: left; }
+  /* Tokens move on their own layer, so the board is painted once. */
+  #svg { will-change: transform; } #toks { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; will-change: transform; }
 </style>
 </head>
 <body>
@@ -30,7 +32,7 @@
   </div>
   <div class="vt-stage" id="stage">
     <div class="vt-center"><div class="play" id="play">
-      <div class="board"><svg id="svg" viewBox="0 0 1000 1000" role="img" aria-label="Snakes and ladders board, squares 1 to 100"></svg></div>
+      <div class="board"><svg id="svg" viewBox="0 0 1000 1000" role="img" aria-label="Snakes and ladders board, squares 1 to 100"></svg><svg id="toks" viewBox="0 0 1000 1000" aria-hidden="true"></svg></div>
       <div class="panel">
         <div class="seats" id="seats"></div>
         <div class="box" id="box"><button class="roll" id="dice" aria-label="Roll the dice"></button><div class="msg" id="msg" role="status"></div></div>
@@ -87,7 +89,7 @@
     h += '<g transform="translate(56 58)"><path d="M-20 -24H20C20 -2 12 8 0 10C-12 8 -20 -2 -20 -24Z" fill="#fff6d0" stroke="#a86400" stroke-width="3.5"/><path d="M-20 -18C-34 -18 -30 0 -15 -1M20 -18C34 -18 30 0 15 -1" fill="none" stroke="#a86400" stroke-width="3.5"/><path d="M-4 10H4V20H14V27H-14V20H-4Z" fill="#a86400"/></g></g>';
     Object.keys(G.LADDER).forEach(function (a) { h += ladder(+a, G.LADDER[a]); });
     Object.keys(G.SNAKE).forEach(function (a, i) { h += snake(+a, G.SNAKE[a], i); });
-    svg.innerHTML = h + '<g id="toks"></g>';
+    svg.innerHTML = h;
   }
   function makeTokens() {
     var box = $('#toks'); box.innerHTML = '';

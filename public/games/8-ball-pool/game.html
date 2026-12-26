@@ -108,7 +108,11 @@
     if (!z) { ctx.beginPath(); ctx.ellipse(3.5, 5.5, R * 1.02, R * 0.94, 0.4, 0, 7); ctx.fillStyle = 'rgba(0,0,0,.33)'; ctx.fill(); }
     ctx.drawImage(s, -d / 2, -d / 2, d, d); ctx.restore();
   }
+  var drawn = '';
   function render() {
+    // Nothing moves while a player aims or thinks, so skip identical frames.
+    var now = phase === 'run' || fx.length || !base ? '' : [phase, ang, pow, st.hand, st.turn, w.balls.map(function (b) { return b.on ? b.x + ':' + b.y : ''; })].join();
+    if (now && now === drawn) return; drawn = now;
     k = Math.min(view.w, view.h) / (H + 2 * F); if (!base) paint();
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, base.width, base.height); ctx.drawImage(base, 0, 0); frame(ctx, view.dpr);
     fx.forEach(function (f) { ctx.globalAlpha = f.t; ball(f.id, f.x, f.y, 0.45 + f.t * 0.5); ctx.globalAlpha = 1; });

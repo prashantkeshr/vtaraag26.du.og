@@ -89,7 +89,11 @@
     if (id === 0) { ctx.fillStyle = '#c8232b'; for (var i = 0; i < 6; i++) circle(ctx, x + Math.cos(i * 1.047) * r * 0.59, y + Math.sin(i * 1.047) * r * 0.59, r * 0.075, '#c8232b'); circle(ctx, x, y, r * 0.2, '#2b62b0'); }
     ctx.beginPath(); ctx.arc(x, y, r * 0.88, 3.6, 5); ctx.lineWidth = r * 0.09; ctx.strokeStyle = 'rgba(255,255,255,' + (id > 10 ? 0.3 : 0.75) + ')'; ctx.stroke();
   }
+  var drawn = '';
   function render() {
+    // Nothing moves while a player aims or thinks, so skip identical frames.
+    var now = phase === 'run' || fx.length || !base ? '' : [phase, ang, pow, sx, st.turn, w.balls.map(function (b) { return b.on ? b.x + ':' + b.y : ''; })].join();
+    if (now && now === drawn) return; drawn = now;
     if (!base) paintBoard();
     k = view.w / (S + 2 * F); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, base.width, base.height); ctx.drawImage(base, 0, 0);
     ctx.setTransform(view.dpr * k, 0, 0, view.dpr * k, F * k * view.dpr, F * k * view.dpr);

@@ -117,6 +117,28 @@
     var can = mv.some(function (m) { return m[0] === k; }); sel = can && k !== sel ? k : null;
     if (can && sel !== null) { VT.beep(500, 0.03, 'triangle', 0.05); say('Tap a highlighted point.'); } hud();
   }
+  // Drag a checker to a highlighted point; tapping works as before.
+  var pull = null, justDragged = 0;
+  function point(e) { var r = svg.getBoundingClientRect(); return [(e.clientX - r.left) * 1240 / r.width, (e.clientY - r.top) * 900 / r.height]; }
+  function keyAt(t) { var r = t && t.closest && t.closest('.hit'); return r ? isNaN(+r.dataset.k) ? r.dataset.k : +r.dataset.k : null; }
+  svg.style.touchAction = 'none'; VT.taps(svg);
+  svg.addEventListener('pointerdown', function (e) {
+    if (pull || e.button > 0 || g.phase !== 'move' || !human() || !ov.hidden) return; var k = keyAt(e.target);
+    if (k === null || !B.legal(g.s, g.turn, g.dice).some(function (m) { return m[0] === k; })) return;
+    var c = el[g.turn].filter(function (c) { return c.top && String(c.at) === String(k); })[0]; if (c) pull = { id: e.pointerId, k: k, c: c, x: e.clientX, y: e.clientY, on: false };
+  });
+  window.addEventListener('pointermove', function (e) {
+    if (!pull || e.pointerId !== pull.id) return;
+    if (!pull.on) { if (Math.hypot(e.clientX - pull.x, e.clientY - pull.y) < 8) return; pull.on = true; sel = pull.k; hud(); pull.c.e.style.transition = 'none'; $('#cks').appendChild(pull.c.e); VT.buzz(8); }
+    var q = point(e); pull.c.e.style.transform = 'translate(' + q[0] + 'px,' + (q[1] - (e.pointerType === 'touch' ? 40 : 0)) + 'px)';
+  });
+  function letGo(e, ok) {
+    if (!pull || e.pointerId !== pull.id) return; var p = pull; pull = null; if (!p.on) return;
+    justDragged = Date.now(); p.c.e.style.transition = ''; var k = ok ? keyAt(document.elementFromPoint(e.clientX, e.clientY)) : null;
+    if (k !== null && k !== p.k && B.legal(g.s, g.turn, g.dice).some(function (m) { return m[0] === p.k && m[1] === k; })) { sel = p.k; tap(k); VT.buzz(12); } else { sel = null; place(); hud(); }
+  }
+  window.addEventListener('pointerup', function (e) { letGo(e, true); });
+  window.addEventListener('pointercancel', function (e) { letGo(e, false); });
   function won() { if (g.s.off[g.turn] < 15) return false; finish(); return true; }
   function next() { g.turn = 1 - g.turn; begin(); }
   function finish() {
@@ -130,7 +152,7 @@
     if (x && x.s && x.s.p) o.unshift({ label: 'Resume game', onAction: function () { g = x; place(); begin(); } });
     VT.menu(ov, { eyebrow: 'Play the computer or a friend', title: 'Backgammon', sub: 'Race your fifteen checkers home and off the board. Leave one alone and it can be hit. White moves towards point 1.', options: o });
   }
-  svg.addEventListener('click', function (e) { var r = e.target.closest('.hit'); if (r) tap(isNaN(+r.dataset.k) ? r.dataset.k : +r.dataset.k); });
+  svg.addEventListener('click', function (e) { if (Date.now() - justDragged < 80) return; var r = e.target.closest('.hit'); if (r) tap(isNaN(+r.dataset.k) ? r.dataset.k : +r.dataset.k); });
   svg.addEventListener('keydown', function (e) { var r = e.target.closest('.hit'); if (r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); tap(isNaN(+r.dataset.k) ? r.dataset.k : +r.dataset.k); } });
   $('#dice').addEventListener('click', roll); $('#new').addEventListener('click', menu);
   $('#undo').addEventListener('click', function () { var h = hist.pop(); if (!h || g.phase !== 'move') return; g.s = h[0]; g.dice = h[1]; sel = null; place(); hud(); say('Move taken back.'); });

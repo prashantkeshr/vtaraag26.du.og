@@ -46,6 +46,13 @@
   setInterval(function () { if (live && moves && ov.hidden && !document.hidden) { secs++; $('#time').textContent = clock(secs); } }, 1000);
   function menu() { VT.menu(ov, { eyebrow: '15 puzzle', title: 'Slide Puzzle', sub: 'Slide the tiles into order, with the gap in the last corner. Tap a tile further away to push the whole row.', options: [{ label: '4×4 classic', onAction: function () { start(4); } }, { label: '3×3 easy', onAction: function () { start(3); } }, { label: '5×5 hard', onAction: function () { start(5); } }] }); }
   window.addEventListener('keydown', function (e) { var d = { ArrowLeft: 1, ArrowRight: -1, ArrowUp: n, ArrowDown: -n }[e.key]; if (!d || !live) return; var h = g.indexOf(0), p = h + d; if (near(h).indexOf(p) !== -1) slide(p); });
+  // Swipe a tile towards the gap, or swipe anywhere to push the next tile that way.
+  VT.swipe($('#stage'), function (dx, dy, e) {
+    if (!live || !ov.hidden) return; var h = g.indexOf(0), t = e.target.closest('.t'), p = t ? g.indexOf(el.indexOf(t)) : -1, d = dx ? -dx : -dy * n;
+    var row = p >= 0 && (p / n | 0) === (h / n | 0), col = p >= 0 && p % n === h % n;
+    if (dx && row && Math.sign(h - p) === dx || dy && col && Math.sign(h - p) === dy) return slide(p);
+    if (near(h).indexOf(h + d) !== -1) slide(h + d);
+  });
   $('#new').addEventListener('click', menu); start(4); menu();
   if (VT.preview) setTimeout(function () { g = [1, 2, 3, 4, 5, 6, 7, 8, 9, 14, 10, 12, 13, 0, 11, 15]; moves = 63; secs = 48; render(); }, 60);
   VT.ready();

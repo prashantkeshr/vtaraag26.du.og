@@ -92,6 +92,14 @@
     render();
   }
 
+  function under(t) { var i = t ? sq.indexOf(t.closest('.sq')) : -1; return i < 0 ? -1 : flip ? 63 - i : i; }
+  var held = -1;
+  VT.drag(board, {
+    grab: function (t) { held = under(t); var p = held < 0 ? '.' : s.b[held]; return !busy && ov.hidden && p !== '.' && E.isW(p) === s.w ? sq[flip ? 63 - held : held].querySelector('span') : null; },
+    lift: function () { sel = held; render(); sq[flip ? 63 - held : held].querySelector('span').style.opacity = 0.25; },
+    drop: function (t) { var i = under(t); if (i >= 0 && i !== held && moves.some(function (m) { return m.f === held && m.t === i; })) { tap(i); VT.buzz(12); } else render(); },
+  });
+
   function promote(ms) {
     VT.menu(ov, { title: 'Promote pawn', options: ['q', 'r', 'b', 'n'].map(function (k) {
       return { label: NAME[k], onAction: function () { go(ms.filter(function (m) { return m.p === k; })[0]); } };

@@ -102,14 +102,24 @@
     } catch (e) {}
   };
 
+  /** A short tap of vibration on phones that support it. Follows the sound setting. */
+  VT.buzz = function (ms) {
+    var u = navigator.userActivation;
+    if (!VT.sound || VT.preview || !navigator.vibrate || (u && !u.hasBeenActive)) return;
+    try { navigator.vibrate(ms || 12); } catch (e) {}
+  };
+
   // ── HiDPI canvas ─────────────────────────────────────────────
   /** Sizes the canvas to its CSS box. cb(w, h) runs on every resize. */
+  /** Highest pixel ratio to draw at. VT.loop lowers it when the device cannot keep up. */
+  VT.quality = 2;
+  var refits = [];
   VT.canvas = function (canvas, cb) {
     var ctx = canvas.getContext('2d');
     var state = { ctx: ctx, w: 0, h: 0, dpr: 1 };
     function fit(silent) {
       var r = canvas.getBoundingClientRect();
-      var dpr = Math.min(window.devicePixelRatio || 1, 2);
+      var dpr = Math.min(window.devicePixelRatio || 1, VT.quality);
       state.w = Math.max(1, r.width);
       state.h = Math.max(1, r.height);
       state.dpr = dpr;
@@ -121,6 +131,7 @@
     // Initial sizing is silent; the ResizeObserver fires cb asynchronously once the caller is set up.
     fit(true);
     new ResizeObserver(function () { fit(); }).observe(canvas);
+    refits.push(fit);
     if (window.VTThemes) VTThemes.onChange(function () { fit(); });
     return state;
   };
@@ -132,8 +143,14 @@
     var last = 0;
     var running = false;
     var warmed = false;
+    var slow = 0;
     function frame(t) {
       if (!running) return;
+      // 240 Hz screens gain nothing from drawing every refresh, but lose battery.
+      if (t - last < 5) { raf = requestAnimationFrame(frame); return; }
+      // Sustained low frame rate: trade sharpness for smoothness, once per step.
+      slow = t - last > 24 && t - last < 200 ? slow + 1 : Math.max(0, slow - 2);
+      if (slow > 50 && VT.quality > 1 && refits.length) { VT.quality -= 0.5; slow = 0; refits.forEach(function (f) { f(); }); }
       var dt = Math.min(0.05, (t - last) / 1000 || 0);
       last = t;
       update(dt);
@@ -230,6 +247,117 @@
   VT.fmt = function (n) { return Math.round(n).toLocaleString('en-US'); };
   VT.$ = function (sel) { return document.querySelector(sel); };
 
+  // ── Touch gestures ───────────────────────────────────────────
+  /** Swipes on el. fn(dx, dy, startEvent) runs with one of dx, dy as ±1, as soon as
+   *  the finger has moved far enough. opts.step (px or function) repeats it while the
+   *  finger keeps moving; opts.tap(e) runs for a touch that did not move; opts.flick(dx, dy)
+   *  runs on a fast release. */
+  VT.swipe = function (el, fn, opts) {
+    opts = opts || {};
+    var id = null, x = 0, y = 0, x0 = 0, y0 = 0, t0 = 0, first = null, fired = false, axis = '';
+    el.style.touchAction = 'none'; VT.taps(el);
+    el.addEventListener('pointerdown', function (e) {
+      if (id !== null || e.button > 0) return;
+      id = e.pointerId; x = x0 = e.clientX; y = y0 = e.clientY; t0 = e.timeStamp; first = e; fired = false; axis = '';
+    });
+    window.addEventListener('pointermove', function (e) {
+      if (e.pointerId !== id) return;
+      var step = typeof opts.step === 'function' ? opts.step() : opts.step, need = fired && step ? step : Math.min(step || 24, 24);
+      if (fired && !step) return;
+      for (var guard = 0; guard < 12; guard++) {
+        var dx = e.clientX - x, dy = e.clientY - y, h = axis ? axis === 'x' : Math.abs(dx) > Math.abs(dy), d = h ? dx : dy;
+        if (Math.abs(d) < need) break;
+        fired = true; axis = h ? 'x' : 'y'; need = step || need;
+        if (h) { x += Math.sign(d) * need; y = e.clientY; } else { y += Math.sign(d) * need; x = e.clientX; }
+        fn(h ? Math.sign(d) : 0, h ? 0 : Math.sign(d), first);
+        if (!step) break;
+      }
+    });
+    window.addEventListener('pointerup', function (e) {
+      if (e.pointerId !== id) return; id = null;
+      var dt = e.timeStamp - t0, dx = e.clientX - x0, dy = e.clientY - y0, far = Math.max(Math.abs(dx), Math.abs(dy));
+      if (fired) swallowClick(); else if (far < 12 && dt < 400 && opts.tap) opts.tap(e);
+      if (opts.flick && far > 40 && far / dt > 0.7) opts.flick(Math.abs(dx) > Math.abs(dy) ? Math.sign(dx) : 0, Math.abs(dx) > Math.abs(dy) ? 0 : Math.sign(dy));
+    });
+    window.addEventListener('pointercancel', function (e) { if (e.pointerId === id) id = null; });
+  };
+  /** Chrome drops the tap that follows a drag, so surfaces with gestures make their own
+   *  click for a touch that stayed put. Mouse, pen and keyboard clicks are untouched. */
+  VT.taps = function (root) {
+    if (root.vtTaps) return; root.vtTaps = true;
+    root.addEventListener('touchstart', function (e) {
+      if (e.touches.length > 1 || e.vtTap) return; e.vtTap = true;
+      var node = e.target, id = e.changedTouches[0].identifier, x = e.changedTouches[0].clientX, y = e.changedTouches[0].clientY;
+      if (node.closest('input, select, textarea, a')) return;
+      // Listen on the touched node itself: it still hears the end of the touch if a redraw removes it.
+      function off() { node.removeEventListener('touchend', end); node.removeEventListener('touchcancel', off); }
+      function end(ev) {
+        var t = ev.changedTouches[0]; if (t.identifier !== id) return; off();
+        if (ev.cancelable) ev.preventDefault();
+        var b = node.closest('button');
+        if (Math.hypot(t.clientX - x, t.clientY - y) > 12 || !node.isConnected || (b && b.disabled)) return;
+        node.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window, detail: 1, clientX: t.clientX, clientY: t.clientY }));
+      }
+      node.addEventListener('touchend', end, { passive: false }); node.addEventListener('touchcancel', off);
+    }, { passive: true });
+  };
+  /** The click a browser sends after a drag would undo what the drag just did. */
+  function swallowClick() {
+    function stop(e) { e.stopPropagation(); e.preventDefault(); }
+    window.addEventListener('click', stop, true);
+    setTimeout(function () { window.removeEventListener('click', stop, true); }, 60);
+  }
+  /** Drag a piece and drop it. opts.grab(target) returns the element to carry, or null;
+   *  opts.lift() runs once the drag starts; opts.drop(target) gets the element under the finger.
+   *  Taps still arrive as clicks, so tap-to-move keeps working. */
+  VT.drag = function (root, opts) {
+    var id = null, node = null, ghost = null, x0 = 0, y0 = 0, box = null;
+    root.style.touchAction = 'none'; VT.taps(root);
+    function end() { if (ghost) ghost.remove(); ghost = node = null; id = null; }
+    root.addEventListener('pointerdown', function (e) {
+      if (id !== null || e.button > 0) return;
+      node = opts.grab(e.target); if (!node) return;
+      id = e.pointerId; x0 = e.clientX; y0 = e.clientY;
+    });
+    window.addEventListener('pointermove', function (e) {
+      if (e.pointerId !== id) return;
+      var dx = e.clientX - x0, dy = e.clientY - y0;
+      if (!ghost) {
+        if (Math.hypot(dx, dy) < 8) return;
+        box = node.getBoundingClientRect(); var cs = getComputedStyle(node);
+        ghost = node.cloneNode(true); ghost.classList.add('vt-ghost');
+        ghost.style.cssText = 'left:' + box.left + 'px;top:' + box.top + 'px;width:' + box.width + 'px;height:' + box.height + 'px;font-size:' + cs.fontSize + ';color:' + cs.color;
+        (root.parentNode || document.body).appendChild(ghost); opts.lift(); VT.buzz(8);
+      }
+      ghost.style.transform = 'translate(' + dx + 'px,' + (dy - (e.pointerType === 'touch' ? box.height * 0.35 : 0)) + 'px) scale(1.18)';
+    });
+    window.addEventListener('pointerup', function (e) {
+      if (e.pointerId !== id) return; var was = ghost; end();
+      if (was) { swallowClick(); opts.drop(document.elementFromPoint(e.clientX, e.clientY)); }
+    });
+    window.addEventListener('pointercancel', function (e) { if (e.pointerId === id) end(); });
+  };
+  /** Flick a card or tile upwards to play it: same as tapping it. */
+  VT.flickUp = function (root, sel) {
+    root.style.touchAction = 'none'; VT.taps(root);
+    var el = null, y = 0, x = 0;
+    root.addEventListener('pointerdown', function (e) { el = e.target.closest(sel); x = e.clientX; y = e.clientY; });
+    window.addEventListener('pointerup', function (e) {
+      var b = el; el = null; if (!b || y - e.clientY < 34 || y - e.clientY < Math.abs(x - e.clientX)) return;
+      b.click(); swallowClick(); VT.buzz(10);
+    });
+  };
+
+  /** Games refresh their score panel every frame; only real changes should reach the page. */
+  function quietHud() {
+    var d = Object.getOwnPropertyDescriptor(Node.prototype, 'textContent');
+    document.querySelectorAll('.vt-hud [id]').forEach(function (e) {
+      if (e.children.length) return;
+      var last;
+      Object.defineProperty(e, 'textContent', { configurable: true, get: function () { return d.get.call(e); }, set: function (v) { v = String(v); if (v !== last) { last = v; d.set.call(e, v); } } });
+    });
+  }
+
   // ── Theme picker ─────────────────────────────────────────────
   function mountThemePicker() {
     var hud = document.querySelector('.vt-hud');
@@ -276,5 +404,6 @@
     post({ type: 'voltara:ready', slug: slug });
   };
 
+  quietHud();
   window.VT = VT;
 })();

@@ -119,7 +119,7 @@
     s.time -= dt;
     s.left -= dt;
     var hot = cells[s.target];
-    if (hot) hot.style.setProperty('--p', 1 - s.left / lifetime());
+    if (hot) { var pr = Math.round((1 - s.left / lifetime()) * 24) / 24; if (pr !== hot.vtP) { hot.vtP = pr; hot.style.setProperty('--p', pr); } }
     if (s.left <= 0) { s.streak = 0; s.time -= 0.75; VT.beep(180, 0.06, 'square', 0.02); spawn(); }
     if (s.time <= 0) end();
     hud();
